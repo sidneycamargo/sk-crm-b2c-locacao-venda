@@ -6,6 +6,8 @@ interface AuthContextType {
   user: AuthModel | null
   signIn: (email: string, pass: string) => Promise<{ error: any }>
   signInWithOAuth: (provider: string) => Promise<{ error: any }>
+  signUpWithTenant: (data: any) => Promise<{ error: any }>
+  requestPasswordReset: (email: string) => Promise<{ error: any }>
   signOut: () => void
   loading: boolean
 }
@@ -50,12 +52,44 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   }
 
+  const signUpWithTenant = async (data: any) => {
+    try {
+      await pb.send('/backend/v1/register', {
+        method: 'POST',
+        body: JSON.stringify(data),
+        headers: { 'Content-Type': 'application/json' },
+      })
+      return await signIn(data.email, data.password)
+    } catch (error) {
+      return { error }
+    }
+  }
+
+  const requestPasswordReset = async (email: string) => {
+    try {
+      await pb.collection('users').requestPasswordReset(email)
+      return { error: null }
+    } catch (error) {
+      return { error }
+    }
+  }
+
   const signOut = () => {
     pb.authStore.clear()
   }
 
   return (
-    <AuthContext.Provider value={{ user, signIn, signInWithOAuth, signOut, loading }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        signIn,
+        signInWithOAuth,
+        signUpWithTenant,
+        requestPasswordReset,
+        signOut,
+        loading,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   )

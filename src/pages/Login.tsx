@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useAuth } from '@/hooks/use-auth'
-import { useNavigate, Navigate } from 'react-router-dom'
+import { useNavigate, Navigate, Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -60,7 +60,15 @@ export default function Login() {
               />
             </div>
             <div className="space-y-2">
-              <Label>Senha</Label>
+              <div className="flex items-center justify-between">
+                <Label>Senha</Label>
+                <Link
+                  to="/forgot-password"
+                  className="text-xs text-primary hover:underline font-medium"
+                >
+                  Esqueceu a senha?
+                </Link>
+              </div>
               <Input
                 type="password"
                 value={password}
@@ -72,6 +80,13 @@ export default function Login() {
               Entrar no CRM
             </Button>
           </form>
+
+          <div className="mt-4 text-center text-sm">
+            Não tem uma conta?{' '}
+            <Link to="/signup" className="text-primary hover:underline font-medium">
+              Cadastre-se
+            </Link>
+          </div>
 
           <div className="mt-6 mb-6 flex items-center justify-between">
             <span className="border-b w-1/4"></span>
