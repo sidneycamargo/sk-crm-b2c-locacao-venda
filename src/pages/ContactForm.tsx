@@ -1,32 +1,67 @@
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Button } from '@/components/ui/button'
-import { ContactFormCliente } from './ContactFormCliente'
-import { ContactFormEndereco } from './ContactFormEndereco'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { useToast } from '@/hooks/use-toast'
+import { useAuth } from '@/hooks/use-auth'
+import pb from '@/lib/pocketbase/client'
 
 export default function ContactForm() {
   const navigate = useNavigate()
   const { toast } = useToast()
+  const { user } = useAuth()
   const currentDate = new Date().toLocaleDateString('pt-BR')
 
-  const handleSave = () => {
-    toast({
-      title: 'Sucesso!',
-      description: 'Contato registrado com sucesso no sistema.',
-    })
-    navigate('/contatos')
+  const [formData, setFormData] = useState({
+    name: '',
+    email: '',
+    phone: '',
+    type: 'Lead',
+    source: 'Manual',
+  })
+
+  const handleSave = async () => {
+    if (!user?.tenant) {
+      toast({ title: 'Erro', description: 'Usuário sem tenant vinculado.', variant: 'destructive' })
+      return
+    }
+    if (!formData.name) {
+      toast({
+        title: 'Atenção',
+        description: 'O campo nome é obrigatório.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    try {
+      await pb.collection('contacts').create({
+        ...formData,
+        tenant: user.tenant,
+      })
+      toast({ title: 'Sucesso!', description: 'Contato registrado com sucesso no sistema.' })
+      navigate('/contatos')
+    } catch (e: any) {
+      toast({ title: 'Erro ao salvar', description: e.message, variant: 'destructive' })
+    }
   }
 
   return (
     <div className="max-w-5xl mx-auto bg-white border rounded-sm shadow-sm overflow-hidden animate-fade-in">
-      {/* Header exactly like screenshot */}
       <div className="bg-[#334155] text-white px-6 py-4 flex justify-between items-center">
         <h1 className="text-lg font-medium tracking-wide uppercase">NOVO REGISTRO DE CONTATOS</h1>
         <span className="text-sm font-medium">{currentDate}</span>
       </div>
 
-      {/* Action Buttons */}
       <div className="border-b px-6 py-3 flex justify-center gap-3 bg-slate-50/50">
         <Button
           onClick={handleSave}
@@ -44,69 +79,89 @@ export default function ContactForm() {
         </Button>
       </div>
 
-      {/* Tabs Area */}
       <div className="p-6">
         <Tabs defaultValue="cliente" className="w-full">
           <TabsList className="bg-transparent border-b rounded-none w-full justify-start h-auto p-0 space-x-1">
             <TabsTrigger
               value="cliente"
-              className="rounded-t-md rounded-b-none border border-b-0 border-transparent data-[state=active]:border-slate-200 data-[state=active]:bg-white data-[state=active]:shadow-none py-2 px-6 font-semibold"
+              className="rounded-t-md rounded-b-none border border-b-0 border-transparent data-[state=active]:border-slate-200 data-[state=active]:bg-white py-2 px-6 font-semibold"
             >
               Cliente
             </TabsTrigger>
-            <TabsTrigger
-              value="endereco"
-              className="rounded-t-md rounded-b-none border border-b-0 border-transparent data-[state=active]:border-slate-200 data-[state=active]:bg-white data-[state=active]:shadow-none py-2 px-6 font-semibold text-slate-600"
-            >
-              Endereço
-            </TabsTrigger>
-            <TabsTrigger
-              value="vendas"
-              className="rounded-t-md rounded-b-none py-2 px-6 font-semibold text-slate-600"
-            >
-              Vendas
-            </TabsTrigger>
-            <TabsTrigger
-              value="telefones"
-              className="rounded-t-md rounded-b-none py-2 px-6 font-semibold text-slate-600"
-            >
-              Outros Telefones
-            </TabsTrigger>
-            <TabsTrigger
-              value="emails"
-              className="rounded-t-md rounded-b-none py-2 px-6 font-semibold text-slate-600"
-            >
-              Outros E-Mails
-            </TabsTrigger>
           </TabsList>
 
-          <div className="border border-t-0 p-6 pt-2 min-h-[400px]">
-            <TabsContent value="cliente" className="m-0 focus-visible:outline-none">
-              <ContactFormCliente />
-            </TabsContent>
-            <TabsContent value="endereco" className="m-0 focus-visible:outline-none">
-              <ContactFormEndereco />
-            </TabsContent>
-            <TabsContent value="vendas" className="m-0">
-              <div className="py-8 text-center text-muted-foreground text-sm">
-                Nenhum histórico de vendas.
-              </div>
-            </TabsContent>
-            <TabsContent value="telefones" className="m-0">
-              <div className="py-8 text-center text-muted-foreground text-sm">
-                Nenhum telefone adicional registrado.
-              </div>
-            </TabsContent>
-            <TabsContent value="emails" className="m-0">
-              <div className="py-8 text-center text-muted-foreground text-sm">
-                Nenhum e-mail adicional registrado.
+          <div className="border border-t-0 p-6 min-h-[400px]">
+            <TabsContent
+              value="cliente"
+              className="m-0 mt-4 focus-visible:outline-none grid gap-6 max-w-2xl"
+            >
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2 col-span-2">
+                  <Label>
+                    Nome Completo <span className="text-red-500">*</span>
+                  </Label>
+                  <Input
+                    value={formData.name}
+                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                    placeholder="Nome do contato"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>E-mail</Label>
+                  <Input
+                    type="email"
+                    value={formData.email}
+                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                    placeholder="email@exemplo.com"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>Telefone / WhatsApp</Label>
+                  <Input
+                    value={formData.phone}
+                    onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                    placeholder="(00) 00000-0000"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>Tipo</Label>
+                  <Select
+                    value={formData.type}
+                    onValueChange={(v) => setFormData({ ...formData, type: v })}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Selecione..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="Lead">Lead</SelectItem>
+                      <SelectItem value="Cliente">Cliente</SelectItem>
+                      <SelectItem value="Parceiro">Parceiro</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label>Origem</Label>
+                  <Select
+                    value={formData.source}
+                    onValueChange={(v) => setFormData({ ...formData, source: v })}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Selecione..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="Manual">Manual</SelectItem>
+                      <SelectItem value="Indicação">Indicação</SelectItem>
+                      <SelectItem value="Site">Site</SelectItem>
+                      <SelectItem value="WhatsApp">WhatsApp</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
             </TabsContent>
           </div>
         </Tabs>
       </div>
 
-      {/* Footer */}
       <div className="px-6 pb-6 pt-2">
         <p className="text-[#a52a2a] text-sm font-semibold border-b pb-2">* Campos obrigatórios</p>
         <div className="h-6 bg-slate-50 border-t mt-1"></div>

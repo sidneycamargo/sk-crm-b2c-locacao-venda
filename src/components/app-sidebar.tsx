@@ -25,7 +25,9 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu'
+import { useAuth } from '@/hooks/use-auth'
 
 const navigation = [
   { name: 'Dashboard', href: '/', icon: LayoutDashboard },
@@ -39,6 +41,7 @@ const navigation = [
 export function AppSidebar() {
   const location = useLocation()
   const { state } = useSidebar()
+  const { signOut } = useAuth()
 
   return (
     <Sidebar collapsible="icon">
@@ -58,6 +61,13 @@ export function AppSidebar() {
           <DropdownMenuContent align="start" className="w-[200px]">
             <DropdownMenuItem>Bitrix Corp (Matriz SP)</DropdownMenuItem>
             <DropdownMenuItem>Bitrix Filial (RJ)</DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              onClick={signOut}
+              className="text-red-600 focus:text-red-600 cursor-pointer"
+            >
+              Sair do Sistema
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </SidebarHeader>
