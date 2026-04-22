@@ -40,10 +40,6 @@ export function ContactFormCliente() {
 
       <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
         <div className="md:col-span-4 space-y-1.5">
-          <Label className="text-muted-foreground text-xs font-semibold uppercase">Documento</Label>
-          <Input className="h-9" />
-        </div>
-        <div className="md:col-span-4 space-y-1.5">
           <Label className="text-muted-foreground text-xs font-semibold uppercase">Tipo</Label>
           <Select defaultValue="rg">
             <SelectTrigger className="h-9">
@@ -56,6 +52,10 @@ export function ContactFormCliente() {
             </SelectContent>
           </Select>
         </div>
+        <div className="md:col-span-4 space-y-1.5">
+          <Label className="text-muted-foreground text-xs font-semibold uppercase">Documento</Label>
+          <Input className="h-9" />
+        </div>{' '}
         <div className="md:col-span-4 space-y-1.5 relative">
           <Label className="text-muted-foreground text-xs font-semibold uppercase">
             Data Nascimento
