@@ -295,6 +295,22 @@ export class SupabaseDataProvider implements DataProviderContract {
     return rowToContact(res.data as ContactRow & ContactExtras)
   }
 
+  async updateContact(
+    id: string,
+    data: Partial<NewContact> & { tenant: string },
+  ): Promise<Contact> {
+    const payload: Record<string, unknown> = { tenant_id: data.tenant }
+    for (const [key, value] of Object.entries(data)) {
+      if (key === 'tenant') continue
+      if (typeof value === 'string' && value.trim() === '') continue
+      if (Array.isArray(value) && value.length === 0) continue
+      payload[key] = value
+    }
+    const res = await this.client.from('contacts').update(payload).eq('id', id).select('*').single()
+    if (res.error) throw res.error
+    return rowToContact(res.data as ContactRow & ContactExtras)
+  }
+
   async listMessages(options?: ListOptions): Promise<ListResult<Message>> {
     const { from, to } = pageParams(options)
     let q = this.client.from('messages').select('*', { count: 'exact' }).range(from, to)

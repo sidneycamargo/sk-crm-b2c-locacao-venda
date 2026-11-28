@@ -138,6 +138,7 @@ export interface DataProviderContract {
   listContacts(options?: ListOptions): Promise<ListResult<Contact>>
   getContact(id: string): Promise<Contact>
   createContact(data: NewContact): Promise<Contact>
+  updateContact(id: string, data: Partial<NewContact> & { tenant: string }): Promise<Contact>
 
   listMessages(options?: ListOptions): Promise<ListResult<Message>>
   createMessage(data: NewMessage): Promise<Message>

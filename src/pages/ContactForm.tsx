@@ -9,7 +9,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useToast } from '@/hooks/use-toast'
 import { useAuth } from '@/hooks/use-auth'
 import { getDataProvider } from '@/lib/data'
-import type { NewContact } from '@/lib/data/types'
+import type { Contact, NewContact } from '@/lib/data/types'
+import { formatPhoneBR } from '@/lib/masks'
 
 import {
   contactFormSchema,
@@ -31,6 +32,7 @@ import {
 } from './contato/form-sections'
 import { EmailsFields, PhonesFields } from './contato/form-lists'
 import { FormSection } from './contato/form-fields'
+import { formatCpfCnpj, useDuplicateCpf } from './contato/use-duplicate-cpf'
 
 type TabKey = 'cliente' | 'endereco' | 'vendas' | 'telefones' | 'emails'
 
@@ -60,6 +62,9 @@ export default function ContactForm() {
   const [saving, setSaving] = useState(false)
   const [cepStatus, setCepStatus] = useState<CepStatus>('idle')
   const searchedCep = useRef('')
+  const cpfFieldRef = useRef<HTMLInputElement | null>(null)
+  /** contato existente carregado via "Sim, buscar" — salvar faz update, não create */
+  const [editingContact, setEditingContact] = useState<Contact | null>(null)
 
   const {
     handleSubmit,
@@ -75,6 +80,13 @@ export default function ContactForm() {
   const values = watch() as ContactFormValues
   const set = (key: keyof ContactFormValues, v: string | VendasEntry[]) =>
     setValue(key, v as never, { shouldValidate: false })
+
+  const duplicateCpf = useDuplicateCpf(
+    provider,
+    user?.tenant ? String(user.tenant) : undefined,
+    values.cpfCnpj,
+    editingContact?.id ?? null,
+  )
 
   // ViaCEP: busca o endereço quando o CEP completa 8 dígitos (ou ao sair do campo)
   // e preenche rua, bairro, cidade e UF automaticamente.
@@ -118,6 +130,82 @@ export default function ContactForm() {
     void fillFromCep(values.cep)
   }
 
+  /** "Sim, buscar": carrega o contato existente no formulário. */
+  const fillFromDuplicate = async (contactId: string) => {
+    try {
+      const existing = await provider.getContact(contactId)
+      setEditingContact(existing)
+      setValue('name', existing.name ?? '', { shouldValidate: false })
+      setValue('cpfCnpj', formatCpfCnpj(existing.cpf_cnpj ?? ''), { shouldValidate: false })
+      setValue('sexo', existing.sexo ?? '', { shouldValidate: false })
+      setValue('dataNascimento', existing.data_nascimento ?? '', { shouldValidate: false })
+      setValue('estadoCivil', existing.estado_civil ?? '', { shouldValidate: false })
+      setValue('nacionalidade', existing.nacionalidade ?? '', { shouldValidate: false })
+      setValue('profissao', existing.profissao ?? '', { shouldValidate: false })
+      setValue(
+        'tipoDocumento',
+        (existing.document_type as ContactFormValues['tipoDocumento']) ?? 'RG',
+        {
+          shouldValidate: false,
+        },
+      )
+      setValue('documento', existing.document_number ?? '', { shouldValidate: false })
+      const mainPhone = existing.phone
+        ? formatPhoneBR(existing.phone.replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, ''))
+        : ''
+      setValue('whatsapp', mainPhone, { shouldValidate: false })
+      setValue('email', existing.email ?? '', { shouldValidate: false })
+      setValue('cep', existing.cep ?? '', { shouldValidate: false })
+      setValue('endereco', existing.endereco ?? '', { shouldValidate: false })
+      setValue('numero', existing.numero ?? '', { shouldValidate: false })
+      setValue('complemento', existing.complemento ?? '', { shouldValidate: false })
+      setValue('bairro', existing.bairro ?? '', { shouldValidate: false })
+      setValue('cidade', existing.cidade ?? '', { shouldValidate: false })
+      setValue('estado', existing.estado ?? '', { shouldValidate: false })
+      setValue('posicaoMkt', existing.type ?? 'Cliente', { shouldValidate: false })
+      setValue('origemLead', existing.source ?? 'Site', { shouldValidate: false })
+      setPhones(
+        (existing.extra_phones ?? []).length > 0
+          ? existing.extra_phones!.map((p) => ({
+              value: formatPhoneBR(p.value.replace(/\D/g, '')),
+              label: (p.label as PhoneEntry['label']) ?? 'Pessoal',
+            }))
+          : INITIAL_PHONES,
+      )
+      setEmails(
+        (existing.extra_emails ?? []).length > 0
+          ? existing.extra_emails!.map((em) => ({
+              value: em.value,
+              label: (em.label as EmailEntry['label']) ?? 'Pessoal',
+            }))
+          : INITIAL_EMAILS,
+      )
+      toast({
+        title: 'Contato carregado',
+        description: `Editando os dados de ${existing.name}. Ao salvar, o registro existente será atualizado.`,
+      })
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    } catch {
+      toast({
+        variant: 'destructive',
+        title: 'Erro ao buscar contato',
+        description: 'Não foi possível carregar os dados. Tente novamente.',
+      })
+    }
+  }
+
+  /** "Não": volta a editar um contato novo e devolve o foco ao campo CPF. */
+  const keepNewContact = () => {
+    duplicateCpf.dismiss()
+    setEditingContact(null)
+    requestAnimationFrame(() => cpfFieldRef.current?.focus())
+  }
+
+  const dupState = duplicateCpf.state
+  const onFetchDuplicate =
+    dupState.status === 'found' ? () => void fillFromDuplicate(dupState.contactId) : undefined
+  // (contactId só existe quando status === 'found' — união discriminada do hook)
+
   const onInvalid = (formErrors: typeof errors) => {
     const collected: Record<string, string> = {}
     for (const [key, value] of Object.entries(formErrors)) {
@@ -136,7 +224,7 @@ export default function ContactForm() {
   }
 
   const onSubmit = async (form) => {
-    // Validações das listas dinâmicas (telefones, e-mails, vendas)
+    // valida as listas dinâmicas primeiro (telefones, e-mails, vendas)
     const listErrs: Record<string, string> = {}
     phones.forEach((p, i) => {
       const err = validatePhoneEntry(p)
@@ -169,6 +257,34 @@ export default function ContactForm() {
       return
     }
 
+    const cpfDigits = form.cpfCnpj.replace(/\D/g, '')
+    const isUpdate = editingContact !== null
+
+    if (cpfDigits.length === 11 && !isUpdate) {
+      // bloqueio final: nunca criar dois contatos com o mesmo CPF no tenant
+      try {
+        const dup = await provider.listContacts({
+          page: 1,
+          perPage: 1,
+          filter: `tenant = "${String(user?.tenant ?? '')}" && cpf_cnpj = "${cpfDigits}"`,
+        })
+        if (dup.items.length > 0) {
+          const existing = dup.items[0]
+          setEditingContact(existing)
+          await fillFromDuplicate(existing.id)
+          setTab('cliente')
+          toast({
+            variant: 'destructive',
+            title: 'CPF já cadastrado',
+            description: `Este CPF pertence a ${existing.name}. Revise os dados carregados antes de salvar.`,
+          })
+          return
+        }
+      } catch {
+        // falhou a consulta: segue o fluxo (o backend é a última barreira)
+      }
+    }
+
     const filledPhones = phones.filter((p) => p.value.replace(/\D/g, '').length > 0)
     const filledEmails = emails.filter((em) => em.value.trim() !== '')
 
@@ -178,7 +294,7 @@ export default function ContactForm() {
       phone: form.whatsapp.replace(/\D/g, '') || filledPhones[0]?.value.replace(/\D/g, '') || '',
       type: form.organizacao,
       source: form.origemLead,
-      cpf_cnpj: form.cpfCnpj.replace(/\D/g, ''),
+      cpf_cnpj: cpfDigits,
       document_type: form.tipoDocumento,
       document_number: form.documento.trim(),
       sexo: form.sexo,
@@ -201,10 +317,17 @@ export default function ContactForm() {
 
     setSaving(true)
     try {
-      const created = await provider.createContact(payload)
+      let savedName: string
+      if (isUpdate) {
+        const updated = await provider.updateContact(editingContact.id, payload)
+        savedName = updated.name
+      } else {
+        const created = await provider.createContact(payload)
+        savedName = created.name
+      }
       toast({
-        title: 'Contato salvo!',
-        description: `${created.name} foi adicionado à lista de contatos.`,
+        title: isUpdate ? 'Contato atualizado!' : 'Contato salvo!',
+        description: `${savedName} foi ${isUpdate ? 'atualizado' : 'adicionado'} na lista de contatos.`,
       })
       navigate('/contatos')
     } catch (err) {
@@ -246,7 +369,7 @@ export default function ContactForm() {
           </Button>
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-xl font-bold tracking-tight text-foreground sm:text-2xl">
-              Novo cliente
+              {editingContact ? 'Editar cliente' : 'Novo cliente'}
             </h1>
             <p className="text-sm text-muted-foreground">
               Preencha os dados do contato — você pode voltar e editar depois.
@@ -276,7 +399,14 @@ export default function ContactForm() {
                 icon={UserRound}
               >
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
-                  <ClienteFields {...sectionProps} />
+                  <ClienteFields
+                    {...sectionProps}
+                    duplicateCpf={duplicateCpf.state}
+                    onFetchDuplicate={onFetchDuplicate}
+                    onKeepNew={keepNewContact}
+                    editingExistingName={editingContact?.name}
+                    cpfFieldRef={cpfFieldRef}
+                  />
                   <DocumentoFields {...sectionProps} />
                 </div>
               </FormSection>
@@ -345,11 +475,30 @@ export default function ContactForm() {
                   ) : (
                     <Save aria-hidden className="h-4 w-4" />
                   )}
-                  Salvar cliente
+                  {editingContact ? 'Salvar alterações' : 'Salvar cliente'}
                 </Button>
+                {editingContact && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="flex-1 sm:flex-none"
+                    disabled={saving}
+                    onClick={() => {
+                      setEditingContact(null)
+                      duplicateCpf.dismiss()
+                    }}
+                  >
+                    Novo contato
+                  </Button>
+                )}
               </div>
             </div>
           </div>
+          {saving && (
+            <p className="sr-only" role="status">
+              Salvando…
+            </p>
+          )}
         </form>
       </div>
     </div>

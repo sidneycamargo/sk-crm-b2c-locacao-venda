@@ -94,6 +94,8 @@ interface TextFieldProps {
   className?: string
   inputClassName?: string
   hint?: string
+  /** ref direto ao <input> (usado para devolver o foco ao campo CPF) */
+  inputRef?: React.Ref<HTMLInputElement>
 }
 
 export function TextField({
@@ -112,6 +114,7 @@ export function TextField({
   className,
   inputClassName,
   hint,
+  inputRef,
 }: TextFieldProps) {
   const inputId = `contato-${name}`
   return (
@@ -124,6 +127,7 @@ export function TextField({
       className={className}
     >
       <Input
+        ref={inputRef}
         id={inputId}
         name={name}
         type={type}

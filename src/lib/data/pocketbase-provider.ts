@@ -14,6 +14,11 @@ import type {
   UnsubscribeFn,
 } from './types'
 
+/** Contato para o formulário salvar por cima de um registro existente (update). */
+export type UpdateContact = Partial<Omit<Contact, 'id' | 'created' | 'updated'>> & {
+  tenant: string
+}
+
 /**
  * Implementação PocketBase do contrato de dados.
  * Mantém o comportamento atual do app (coleções: contacts, messages, tenants, roles).
@@ -55,6 +60,18 @@ export class PocketBaseDataProvider implements DataProviderContract {
       payload[key] = value
     }
     return pb.collection('contacts').create<Contact>(payload as NewContact)
+  }
+
+  async updateContact(id: string, data: UpdateContact): Promise<Contact> {
+    // Mesma regra do create: strings vazias não são enviadas.
+    const payload: Record<string, unknown> = { tenant: data.tenant }
+    for (const [key, value] of Object.entries(data)) {
+      if (key === 'tenant') continue
+      if (typeof value === 'string' && value.trim() === '') continue
+      if (Array.isArray(value) && value.length === 0) continue
+      payload[key] = value
+    }
+    return pb.collection('contacts').update<Contact>(id, payload)
   }
 
   async listMessages(options?: ListOptions): Promise<ListResult<Message>> {

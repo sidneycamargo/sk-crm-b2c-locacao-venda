@@ -1,4 +1,12 @@
-import { CalendarDays, Mail, Phone, ShoppingBag, UserRound } from 'lucide-react'
+import {
+  AlertTriangle,
+  CalendarDays,
+  Loader2,
+  Mail,
+  Phone,
+  ShoppingBag,
+  UserRound,
+} from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 
@@ -22,6 +30,9 @@ import {
   type VendasEntry,
 } from '@/lib/crm/contact-form-schema'
 
+import type { Contact } from '@/lib/data/types'
+import type { DuplicateCpfState } from './use-duplicate-cpf'
+
 type ErrorMap = Record<string, string>
 
 interface SectionProps {
@@ -31,21 +42,107 @@ interface SectionProps {
   set: <K extends keyof ContactFormValues>(key: K, v: ContactFormValues[K]) => void
 }
 
-export function ClienteFields({ values, errors, set }: SectionProps) {
+export function ClienteFields({
+  values,
+  errors,
+  set,
+  duplicateCpf,
+  onFetchDuplicate,
+  onKeepNew,
+  editingExistingName,
+  cpfFieldRef,
+}: SectionProps & {
+  duplicateCpf?: DuplicateCpfState
+  onFetchDuplicate?: () => void
+  onKeepNew?: () => void
+  /** quando definido, mostra que o form carregou um contato existente */
+  editingExistingName?: string
+  /** ref para o ContactForm devolver o foco ao campo CPF no "Não" */
+  cpfFieldRef?: React.RefObject<HTMLInputElement | null>
+}) {
   return (
     <>
-      <TextField
-        label="Nome completo"
-        name="name"
-        required
-        icon={UserRound}
-        value={values.name}
-        error={errors.name}
-        autoComplete="off"
-        placeholder="Ex.: Maria Souza"
-        onChange={(v) => set('name', v)}
-        className="sm:col-span-2"
-      />
+      {/* Nome + CPF + Sexo lado a lado na MESMA linha (empilha no mobile) */}
+      <div className="grid grid-cols-1 gap-4 sm:col-span-4 sm:grid-cols-4">
+        <TextField
+          label="Nome completo"
+          name="name"
+          required
+          icon={UserRound}
+          value={values.name}
+          error={errors.name}
+          autoComplete="off"
+          placeholder="Ex.: Maria Souza"
+          onChange={(v) => set('name', v)}
+          className="sm:col-span-2"
+        />
+        <TextField
+          label="CPF / CNPJ"
+          name="cpfCnpj"
+          value={values.cpfCnpj}
+          error={errors.cpfCnpj}
+          inputMode="numeric"
+          placeholder="000.000.000-00"
+          onChange={(v) => set('cpfCnpj', v)}
+          inputRef={cpfFieldRef}
+          className="sm:col-span-1"
+        />
+        <SelectField
+          label="Sexo"
+          name="sexo"
+          value={values.sexo}
+          options={SEXO_OPTIONS}
+          placeholder="Selecione"
+          onChange={(v) => set('sexo', v)}
+          className="sm:col-span-1"
+        />
+      </div>
+      {duplicateCpf?.status === 'checking' && (
+        <div className="sm:col-span-4 flex items-center gap-2 text-xs text-muted-foreground">
+          <Loader2 aria-hidden className="h-3.5 w-3.5 animate-spin" />
+          Verificando se o CPF já está cadastrado…
+        </div>
+      )}
+      {duplicateCpf?.status === 'found' && (
+        <div
+          role="alert"
+          className="sm:col-span-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2.5 text-sm"
+        >
+          <AlertTriangle
+            aria-hidden
+            className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400"
+          />
+          <span className="min-w-0 flex-1 text-amber-900 dark:text-amber-200">
+            {duplicateCpf.name} já tem este CPF cadastrado. Buscar os dados?
+          </span>
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-8 border-amber-500/50 text-amber-900 hover:bg-amber-500/20 dark:text-amber-200"
+              onClick={onFetchDuplicate}
+            >
+              Sim, buscar
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className="h-8 text-muted-foreground"
+              onClick={onKeepNew}
+            >
+              Não
+            </Button>
+          </div>
+        </div>
+      )}
+      {editingExistingName && duplicateCpf?.status !== 'found' && (
+        <p className="sm:col-span-4 rounded-lg border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+          Editando o contato existente <span className="font-semibold">{editingExistingName}</span>{' '}
+          — ao salvar, os dados deste registro serão atualizados.
+        </p>
+      )}
       {/* Contato principal na primeira aba: alimenta phone/email do payload */}
       <TextField
         label="WhatsApp principal"
@@ -68,23 +165,6 @@ export function ClienteFields({ values, errors, set }: SectionProps) {
         autoComplete="email"
         placeholder="nome@exemplo.com"
         onChange={(v) => set('email', v)}
-      />
-      <TextField
-        label="CPF / CNPJ"
-        name="cpfCnpj"
-        value={values.cpfCnpj}
-        error={errors.cpfCnpj}
-        inputMode="numeric"
-        placeholder="000.000.000-00"
-        onChange={(v) => set('cpfCnpj', v)}
-      />
-      <SelectField
-        label="Sexo"
-        name="sexo"
-        value={values.sexo}
-        options={SEXO_OPTIONS}
-        placeholder="Selecione"
-        onChange={(v) => set('sexo', v)}
       />
       <TextField
         label="Data de nascimento"
