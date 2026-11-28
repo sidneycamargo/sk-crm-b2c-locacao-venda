@@ -13,7 +13,7 @@ import {
 } from '@/components/ui/select'
 import { useToast } from '@/hooks/use-toast'
 import { useAuth } from '@/hooks/use-auth'
-import pb from '@/lib/pocketbase/client'
+import { getDataProvider } from '@/lib/data'
 
 export default function ContactForm() {
   const navigate = useNavigate()
@@ -44,10 +44,10 @@ export default function ContactForm() {
     }
 
     try {
-      await pb.collection('contacts').create({
+      await getDataProvider().createContact({
         ...formData,
         tenant: user.tenant,
-      })
+      } as any)
       toast({ title: 'Sucesso!', description: 'Contato registrado com sucesso no sistema.' })
       navigate('/contatos')
     } catch (e: any) {

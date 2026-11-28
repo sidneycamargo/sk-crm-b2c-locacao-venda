@@ -13,7 +13,7 @@ import {
 } from '@/components/ui/table'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
-import pb from '@/lib/pocketbase/client'
+import { getDataProvider } from '@/lib/data'
 import { useRealtime } from '@/hooks/use-realtime'
 
 interface Contact {
@@ -31,7 +31,7 @@ export default function Contacts() {
 
   const loadContacts = async () => {
     try {
-      const res = await pb.collection('contacts').getList(1, 100, { sort: '-created' })
+      const res = await getDataProvider().listContacts({ page: 1, perPage: 100, sort: '-created' })
       setContacts(res.items as unknown as Contact[])
     } catch (e) {
       console.error(e)

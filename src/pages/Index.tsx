@@ -92,7 +92,7 @@ export default function Index() {
                     axisLine={false}
                     tickFormatter={(value) => `R${value}`}
                   />
-                  <ChartTooltip content={<ChartTooltipContent />} />
+                  <ChartTooltip content={<ChartTooltipContent hideLabel />} />
                   <Area
                     type="monotone"
                     dataKey="sales"
@@ -120,7 +120,7 @@ export default function Index() {
                   <CartesianGrid strokeDasharray="3 3" vertical={false} />
                   <XAxis dataKey="month" fontSize={12} tickLine={false} axisLine={false} />
                   <YAxis fontSize={12} tickLine={false} axisLine={false} />
-                  <ChartTooltip content={<ChartTooltipContent />} />
+                  <ChartTooltip content={<ChartTooltipContent hideLabel />} />
                   <Bar dataKey="leads" fill="var(--color-leads)" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>

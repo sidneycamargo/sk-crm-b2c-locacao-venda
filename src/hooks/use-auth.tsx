@@ -1,9 +1,19 @@
 import { createContext, useContext, useEffect, useState, ReactNode } from 'react'
 import pb from '@/lib/pocketbase/client'
 import { AuthModel } from 'pocketbase'
+import { getBackendProvider, getSupabaseClient } from '@/lib/data'
+import {
+  fetchCurrentProfile,
+  signUpWithTenant as supabaseSignUpWithTenant,
+} from '@/lib/data/supabase-auth'
+import type { UserProfile } from '@/lib/data/types'
+
+// No PocketBase o usuário é o AuthModel; no Supabase é o perfil de public.users
+// mapeado para a mesma forma (id, email, name, tenant, role).
+type AuthUser = (AuthModel & Partial<UserProfile>) | (UserProfile & Partial<AuthModel>)
 
 interface AuthContextType {
-  user: AuthModel | null
+  user: AuthUser | null
   signIn: (email: string, pass: string) => Promise<{ error: any }>
   signInWithOAuth: (provider: string) => Promise<{ error: any }>
   signUpWithTenant: (data: any) => Promise<{ error: any }>
@@ -21,21 +31,56 @@ export const useAuth = () => {
 }
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
-  const [user, setUser] = useState<AuthModel | null>(pb.authStore.record)
+  const provider = getBackendProvider()
+  const [user, setUser] = useState<AuthUser | null>(
+    provider === 'pocketbase' ? (pb.authStore.record as AuthUser) : null,
+  )
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    const unsubscribe = pb.authStore.onChange((_token, record) => {
-      setUser(record)
-    })
-    setLoading(false)
-    return () => {
-      unsubscribe()
+    if (provider === 'pocketbase') {
+      const unsubscribe = pb.authStore.onChange((_token, record) => {
+        setUser(record as AuthUser)
+      })
+      setLoading(false)
+      return () => {
+        unsubscribe()
+      }
     }
-  }, [])
+
+    // Supabase: sessão persistida pelo SDK; o perfil vem de public.users.
+    const client = getSupabaseClient()
+    let active = true
+
+    client.auth
+      .getSession()
+      .then(async ({ data: { session } }) => {
+        if (!active) return
+        setUser(session ? await fetchCurrentProfile(client) : null)
+        setLoading(false)
+      })
+      .catch(() => {
+        if (active) setLoading(false)
+      })
+
+    const { data: sub } = client.auth.onAuthStateChange(async (_event, session) => {
+      if (!active) return
+      setUser(session ? await fetchCurrentProfile(client) : null)
+    })
+
+    return () => {
+      active = false
+      sub.subscription.unsubscribe()
+    }
+  }, [provider])
 
   const signIn = async (email: string, pass: string) => {
     try {
+      if (provider === 'supabase') {
+        const client = getSupabaseClient()
+        const { error } = await client.auth.signInWithPassword({ email, password: pass })
+        return { error }
+      }
       await pb.collection('users').authWithPassword(email, pass)
       return { error: null }
     } catch (error) {
@@ -43,9 +88,17 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   }
 
-  const signInWithOAuth = async (provider: string) => {
+  const signInWithOAuth = async (providerName: string) => {
     try {
-      await pb.collection('users').authWithOAuth2({ provider })
+      if (provider === 'supabase') {
+        const client = getSupabaseClient()
+        const { error } = await client.auth.signInWithOAuth({
+          provider: providerName as any,
+          options: { redirectTo: window.location.origin },
+        })
+        return { error }
+      }
+      await pb.collection('users').authWithOAuth2({ provider: providerName })
       return { error: null }
     } catch (error) {
       return { error }
@@ -54,6 +107,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const signUpWithTenant = async (data: any) => {
     try {
+      if (provider === 'supabase') {
+        const client = getSupabaseClient()
+        const result = await supabaseSignUpWithTenant(client, data)
+        if (result.error) return result
+        return await signIn(data.email, data.password)
+      }
       await pb.send('/backend/v1/register', {
         method: 'POST',
         body: JSON.stringify(data),
@@ -67,6 +126,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const requestPasswordReset = async (email: string) => {
     try {
+      if (provider === 'supabase') {
+        const client = getSupabaseClient()
+        const { error } = await client.auth.resetPasswordForEmail(email, {
+          redirectTo: `${window.location.origin}/reset-password`,
+        })
+        return { error }
+      }
       await pb.collection('users').requestPasswordReset(email)
       return { error: null }
     } catch (error) {
@@ -75,6 +141,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   }
 
   const signOut = () => {
+    if (provider === 'supabase') {
+      void getSupabaseClient().auth.signOut()
+      setUser(null)
+      return
+    }
     pb.authStore.clear()
   }
 

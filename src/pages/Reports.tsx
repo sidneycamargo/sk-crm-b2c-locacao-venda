@@ -77,7 +77,7 @@ export default function Reports() {
                   <CartesianGrid strokeDasharray="3 3" vertical={false} />
                   <XAxis dataKey="month" fontSize={12} tickLine={false} axisLine={false} />
                   <YAxis fontSize={12} tickLine={false} axisLine={false} />
-                  <ChartTooltip content={<ChartTooltipContent />} />
+                  <ChartTooltip content={<ChartTooltipContent hideLabel />} />
                   <ChartLegend content={<ChartLegendContent />} />
                   <Bar dataKey="locacao" fill="var(--color-locacao)" radius={[4, 4, 0, 0]} />
                   <Bar dataKey="venda" fill="var(--color-venda)" radius={[4, 4, 0, 0]} />
@@ -117,7 +117,7 @@ export default function Reports() {
                       <Cell key={`cell-${index}`} fill={entry.color} />
                     ))}
                   </Pie>
-                  <ChartTooltip content={<ChartTooltipContent />} />
+                  <ChartTooltip content={<ChartTooltipContent hideLabel />} />
                   <ChartLegend content={<ChartLegendContent />} className="mt-4" />
                 </PieChart>
               </ResponsiveContainer>
@@ -141,7 +141,7 @@ export default function Reports() {
                 <CartesianGrid strokeDasharray="3 3" vertical={false} />
                 <XAxis dataKey="month" fontSize={12} tickLine={false} axisLine={false} />
                 <YAxis fontSize={12} tickLine={false} axisLine={false} />
-                <ChartTooltip content={<ChartTooltipContent />} />
+                <ChartTooltip content={<ChartTooltipContent hideLabel />} />
                 <Line
                   type="monotone"
                   dataKey="venda"

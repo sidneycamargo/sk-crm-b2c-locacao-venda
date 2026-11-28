@@ -4,7 +4,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
-import pb from '@/lib/pocketbase/client'
+import { getDataProvider } from '@/lib/data'
 import { useRealtime } from '@/hooks/use-realtime'
 import { useAuth } from '@/hooks/use-auth'
 
@@ -37,8 +37,9 @@ export default function Chat() {
   const loadData = async () => {
     if (!user) return
     try {
-      const contactsRes = await pb.collection('contacts').getList(1, 50, { sort: '-updated' })
-      const msgsRes = await pb.collection('messages').getList(1, 200, { sort: 'created' })
+      const provider = getDataProvider()
+      const contactsRes = await provider.listContacts({ page: 1, perPage: 50, sort: '-updated' })
+      const msgsRes = await provider.listMessages({ page: 1, perPage: 200, sort: 'created' })
 
       const mappedContacts = contactsRes.items.map((c) => {
         const contactMsgs = msgsRes.items.filter((m) => m.contact === c.id)
@@ -88,13 +89,13 @@ export default function Chat() {
       if (contact?.platform?.toLowerCase() === 'facebook') platform = 'facebook'
       if (contact?.platform?.toLowerCase() === 'instagram') platform = 'instagram'
 
-      await pb.collection('messages').create({
+      await getDataProvider().createMessage({
         tenant: user.tenant,
         contact: activeContactId,
         content: inputText,
         platform,
         direction: 'outbound',
-      })
+      } as any)
       setInputText('')
     } catch (e) {
       console.error(e)
