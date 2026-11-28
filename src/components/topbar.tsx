@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { Link, useLocation, NavLink } from 'react-router-dom'
+import { useState } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 import {
   ChevronDown,
   Moon,
@@ -17,17 +17,14 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { useAuth } from '@/hooks/use-auth'
 import { useAppearance } from '@/hooks/use-appearance'
-import {
-  DEFAULT_TOPBAR_MENU,
-  TOPBAR_MENUS,
-  resolveActiveSection,
-  type TopbarItem,
-} from '@/lib/navigation'
+import { usePermissions } from '@/hooks/use-permissions'
+import { TOPBAR_MENUS, resolveActiveSection, type TopbarItem } from '@/lib/navigation'
 
 /**
  * Topbar = menu DA SEÇÃO ativa na sidebar (padrão Bitrix24): cada item abre um
@@ -35,45 +32,37 @@ import {
  * na sidebar. Ação/tema/usuário ficam à direita.
  */
 
-function SectionMenuLink({ item, active }: { item: TopbarItem; active: boolean }) {
-  return (
-    <NavLink
-      to={item.to}
-      aria-current={active ? 'page' : undefined}
-      className={({ isActive }) =>
-        `flex items-center gap-1 rounded-full px-3 py-1.5 text-sm font-medium transition-colors motion-reduce:transition-none ${
-          active || isActive
-            ? 'bg-white/95 text-[#1B0F44] shadow-sm hover:bg-white'
-            : 'text-sidebar-foreground/90 hover:bg-sidebar-accent hover:text-sidebar-foreground'
-        }`
-      }
-      end={item.to === '/'}
-    >
-      {item.label}
-      <ChevronDown className="h-3.5 w-3.5 opacity-70" />
-    </NavLink>
-  )
+function triggerClass(active: boolean) {
+  return `flex items-center gap-1 rounded-full px-3 py-1.5 text-sm font-medium transition-colors motion-reduce:transition-none outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring ${
+    active
+      ? 'bg-white/95 text-[#1B0F44] shadow-sm hover:bg-white'
+      : 'text-sidebar-foreground/90 hover:bg-sidebar-accent hover:text-sidebar-foreground'
+  }`
 }
 
-function SectionMenuDropdown({ item }: { item: TopbarItem }) {
+/**
+ * Item da topbar: clique abre o dropdown com os sub-itens, e cada sub-item
+ * navega para a sua rota. Sub-itens sem permissão (ex.: Fluxo de Caixa para
+ * vendedor/instalador) já chegam filtrados via visibleMenu.
+ */
+function SectionMenuDropdown({ item, active }: { item: TopbarItem; active: boolean }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          className="flex items-center gap-1 rounded-full px-3 py-1.5 text-sm font-medium text-sidebar-foreground/90 hover:bg-sidebar-accent hover:text-sidebar-foreground transition-colors outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
-        >
+        <button type="button" aria-haspopup="menu" className={triggerClass(active)}>
           {item.label}
           <ChevronDown className="h-3.5 w-3.5 opacity-70" />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-56">
-        <DropdownMenuItem asChild>
-          <Link to={item.to}>Abrir {item.label}</Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link to="/em-breve">Visão geral</Link>
-        </DropdownMenuItem>
+        {item.children?.map((child) => (
+          <DropdownMenuItem key={child.label + child.to} asChild>
+            <Link to={child.to}>{child.label}</Link>
+          </DropdownMenuItem>
+        ))}
+        {(!item.children || item.children.length === 0) && (
+          <DropdownMenuItem disabled>Sem sub-itens</DropdownMenuItem>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   )
@@ -82,10 +71,27 @@ function SectionMenuDropdown({ item }: { item: TopbarItem }) {
 export function Topbar({ onToggleSidebar }: { onToggleSidebar: () => void }) {
   const { user, signOut } = useAuth()
   const { settings, toggleTheme } = useAppearance()
+  const { canViewCashFlow } = usePermissions()
   const location = useLocation()
 
   const section = resolveActiveSection(location.pathname)
-  const menu = TOPBAR_MENUS[section] ?? DEFAULT_TOPBAR_MENU
+  const menu = TOPBAR_MENUS[section] ?? []
+
+  // Sub-itens que exigem permissão (ex.: Fluxo de Caixa) são filtrados aqui:
+  // vendedor/instalador não os veem no menu.
+  const visibleMenu = menu
+    .filter((item) => item.label !== 'Fluxo de Caixa' || canViewCashFlow)
+    .map((item) =>
+      item.children
+        ? {
+            ...item,
+            children: item.children.filter(
+              (child) => child.label !== 'Fluxo de Caixa' || canViewCashFlow,
+            ),
+          }
+        : item,
+    )
+    .filter((item) => item.children?.length !== 0 || !item.children)
 
   const displayName = user?.name || user?.email || 'Usuário'
   const initials = displayName.slice(0, 2).toUpperCase()
@@ -120,14 +126,10 @@ export function Topbar({ onToggleSidebar }: { onToggleSidebar: () => void }) {
       {/* Menu da seção ativa (muda conforme a sidebar) */}
       <nav aria-label="Menu da seção" className="flex-1 min-w-0 overflow-x-auto custom-scrollbar">
         <div className="flex items-center gap-1">
-          {menu.map((item) => {
+          {visibleMenu.map((item) => {
             const active = activeItem?.to === item.to
-            // Itens com tela própria navegam direto e têm pill ativa; itens
-            // "Mais"/"em breve" ficam como dropdown simples.
-            if (item.label === 'Mais' || item.to === '/em-breve') {
-              return <SectionMenuDropdown key={item.label} item={item} />
-            }
-            return <SectionMenuLink key={item.label} item={item} active={active} />
+            // Todo item abre dropdown com seus sub-itens (navegáveis).
+            return <SectionMenuDropdown key={item.label} item={item} active={active} />
           })}
         </div>
       </nav>

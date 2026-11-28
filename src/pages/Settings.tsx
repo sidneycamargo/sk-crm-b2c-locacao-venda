@@ -1,3 +1,4 @@
+import { useSearchParams } from 'react-router-dom'
 import { AppearanceSettingsPage } from '@/pages/appearance/AppearanceSettingsPage'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -7,7 +8,16 @@ import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { Checkbox } from '@/components/ui/checkbox'
 
+const TAB_VALUES = ['appearance', 'permissions', 'integrations', 'company'] as const
+type TabValue = (typeof TAB_VALUES)[number]
+
 export default function Settings() {
+  // Aba inicial vinda da topbar (?aba=aparencia etc.).
+  const [searchParams, setSearchParams] = useSearchParams()
+  const initialTab = TAB_VALUES.includes(searchParams.get('aba') as TabValue)
+    ? (searchParams.get('aba') as TabValue)
+    : 'appearance'
+
   return (
     <div className="max-w-5xl mx-auto space-y-6 animate-fade-in pb-10">
       <div>
@@ -15,7 +25,10 @@ export default function Settings() {
         <p className="text-muted-foreground">Gerencie o sistema, acessos e integrações.</p>
       </div>
 
-      <Tabs defaultValue="appearance">
+      <Tabs
+        value={initialTab}
+        onValueChange={(v) => setSearchParams({ aba: v }, { replace: true })}
+      >
         <TabsList className="mb-4">
           <TabsTrigger value="appearance">Aparência</TabsTrigger>
           <TabsTrigger value="permissions">Grupos e Permissões</TabsTrigger>

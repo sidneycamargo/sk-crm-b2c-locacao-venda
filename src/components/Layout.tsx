@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Outlet } from 'react-router-dom'
 import { AppSidebar } from '@/components/app-sidebar'
 import { Topbar } from '@/components/topbar'
@@ -10,7 +10,7 @@ import { useUnreadCount } from '@/hooks/use-unread'
  *  - sidebar esquerda fixa abaixo da topbar (menu principal);
  *  - conteúdo rola na área restante.
  */
-export function Layout() {
+export function Layout({ children }: { children?: ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const unread = useUnreadCount()
 
@@ -19,9 +19,7 @@ export function Layout() {
       <Topbar onToggleSidebar={() => setSidebarOpen((v) => !v)} />
       <AppSidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} unreadCount={unread} />
       <main className="lg:pl-60 pt-14">
-        <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6">
-          <Outlet />
-        </div>
+        <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6">{children ?? <Outlet />}</div>
       </main>
     </div>
   )

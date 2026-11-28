@@ -31,6 +31,8 @@ export interface SidebarItem {
   label: string
   to?: string
   icon: IconType
+  /** Contador de não lidas (Messenger). */
+  badge?: number
 }
 
 export interface SidebarGroup {
