@@ -7,6 +7,7 @@ import {
   BarChart3,
   Settings,
   Building2,
+  Wallet,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import {
@@ -28,12 +29,28 @@ import {
   DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu'
 import { useAuth } from '@/hooks/use-auth'
+import { usePermissions } from '@/hooks/use-permissions'
+import type { LucideIcon } from 'lucide-react'
 
-const navigation = [
+interface NavItem {
+  name: string
+  href: string
+  icon: LucideIcon
+  badge?: string
+  requiresCashFlowPermission?: boolean
+}
+
+const navigation: NavItem[] = [
   { name: 'Dashboard', href: '/', icon: LayoutDashboard },
   { name: 'CRM (Negócios)', href: '/crm', icon: KanbanSquare },
   { name: 'Contatos', href: '/contatos', icon: Users },
   { name: 'Chat Unificado', href: '/chat', icon: MessageSquare, badge: '3' },
+  {
+    name: 'Fluxo de Caixa',
+    href: '/fluxo-de-caixa',
+    icon: Wallet,
+    requiresCashFlowPermission: true,
+  },
   { name: 'Relatórios', href: '/relatorios', icon: BarChart3 },
   { name: 'Configurações', href: '/configuracoes', icon: Settings },
 ]
@@ -42,6 +59,10 @@ export function AppSidebar() {
   const location = useLocation()
   const { state } = useSidebar()
   const { signOut } = useAuth()
+  const { canViewCashFlow, loading: loadingPerms } = usePermissions()
+  const visibleNavigation = navigation.filter(
+    (item) => !item.requiresCashFlowPermission || (canViewCashFlow && !loadingPerms),
+  )
 
   return (
     <Sidebar collapsible="icon">
@@ -75,7 +96,7 @@ export function AppSidebar() {
         <SidebarGroup>
           <SidebarGroupContent>
             <SidebarMenu>
-              {navigation.map((item) => (
+              {visibleNavigation.map((item) => (
                 <SidebarMenuItem key={item.name}>
                   <SidebarMenuButton
                     asChild

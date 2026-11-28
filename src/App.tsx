@@ -14,11 +14,27 @@ import NotFound from './pages/NotFound'
 import Login from './pages/Login'
 import SignUp from './pages/SignUp'
 import ForgotPassword from './pages/ForgotPassword'
+import CashFlow from './pages/CashFlow'
+import AccessDenied from './pages/AccessDenied'
+import { usePermissions } from './hooks/use-permissions'
 
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   const { user, loading } = useAuth()
   if (loading) return null
   if (!user) return <Navigate to="/login" replace />
+  return children
+}
+
+/**
+ * Guarda de rota do Fluxo de Caixa: vendedor e instalador (qualquer role sem
+ * a permissão) são redirecionados para a tela de acesso negado — a rota fica
+ * inacessível mesmo digitando o endereço diretamente. A permissão também é
+ * verificada no backend pelas regras da coleção cash_flow_entries.
+ */
+const CashFlowRouteGuard = ({ children }: { children: React.ReactNode }) => {
+  const { canViewCashFlow, loading } = usePermissions()
+  if (loading) return null
+  if (!canViewCashFlow) return <AccessDenied />
   return children
 }
 
@@ -45,6 +61,14 @@ const App = () => (
             <Route path="/contatos/novo" element={<ContactForm />} />
             <Route path="/chat" element={<Chat />} />
             <Route path="/configuracoes" element={<Settings />} />
+            <Route
+              path="/fluxo-de-caixa"
+              element={
+                <CashFlowRouteGuard>
+                  <CashFlow />
+                </CashFlowRouteGuard>
+              }
+            />
           </Route>
           <Route path="*" element={<NotFound />} />
         </Routes>

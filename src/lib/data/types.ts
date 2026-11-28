@@ -61,8 +61,34 @@ export interface Message {
   updated: string
 }
 
+export type CashFlowType = 'entrada' | 'saida'
+export type CashFlowStatus = 'pago' | 'pendente'
+export type CashFlowCategory =
+  | 'aluguel_recebido'
+  | 'venda_imovel'
+  | 'sinal_locacao'
+  | 'manutencao'
+  | 'comissao'
+  | 'impostos'
+  | 'despesas_administrativas'
+  | 'outras'
+
+export interface CashFlowEntry {
+  id: string
+  tenant: string
+  type: CashFlowType
+  description: string
+  category: CashFlowCategory
+  amount: number
+  status: CashFlowStatus
+  due_date?: string
+  created: string
+  updated: string
+}
+
 export type NewContact = Omit<Contact, 'id' | 'created' | 'updated'>
 export type NewMessage = Omit<Message, 'id' | 'created' | 'updated'>
+export type NewCashFlowEntry = Omit<CashFlowEntry, 'id' | 'created' | 'updated'>
 
 export interface ListOptions {
   page?: number
@@ -97,8 +123,17 @@ export interface DataProviderContract {
   listMessages(options?: ListOptions): Promise<ListResult<Message>>
   createMessage(data: NewMessage): Promise<Message>
 
+  listCashFlowEntries(options?: ListOptions): Promise<ListResult<CashFlowEntry>>
+  getCashFlowEntry(id: string): Promise<CashFlowEntry>
+  createCashFlowEntry(data: NewCashFlowEntry): Promise<CashFlowEntry>
+  updateCashFlowEntry(id: string, data: Partial<NewCashFlowEntry>): Promise<CashFlowEntry>
+  deleteCashFlowEntry(id: string): Promise<void>
+
   listTenants(options?: ListOptions): Promise<ListResult<Tenant>>
   listRoles(options?: ListOptions): Promise<ListResult<Role>>
 
-  subscribe(collection: 'contacts' | 'messages', callback: () => void): Promise<UnsubscribeFn>
+  subscribe(
+    collection: 'contacts' | 'messages' | 'cash_flow_entries',
+    callback: () => void,
+  ): Promise<UnsubscribeFn>
 }

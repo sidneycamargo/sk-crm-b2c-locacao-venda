@@ -1,10 +1,12 @@
 import pb from '@/lib/pocketbase/client'
 import type {
+  CashFlowEntry,
   Contact,
   DataProviderContract,
   ListOptions,
   ListResult,
   Message,
+  NewCashFlowEntry,
   NewContact,
   NewMessage,
   Role,
@@ -62,6 +64,38 @@ export class PocketBaseDataProvider implements DataProviderContract {
     return pb.collection('messages').create<Message>(data)
   }
 
+  async listCashFlowEntries(options?: ListOptions): Promise<ListResult<CashFlowEntry>> {
+    const res = await pb
+      .collection('cash_flow_entries')
+      .getList<CashFlowEntry>(
+        options?.page ?? 1,
+        options?.perPage ?? 500,
+        this.toListOptions(options),
+      )
+    return {
+      items: res.items,
+      totalItems: res.totalItems,
+      page: res.page,
+      perPage: res.perPage,
+    }
+  }
+
+  async getCashFlowEntry(id: string): Promise<CashFlowEntry> {
+    return pb.collection('cash_flow_entries').getOne<CashFlowEntry>(id)
+  }
+
+  async createCashFlowEntry(data: NewCashFlowEntry): Promise<CashFlowEntry> {
+    return pb.collection('cash_flow_entries').create<CashFlowEntry>(data)
+  }
+
+  async updateCashFlowEntry(id: string, data: Partial<NewCashFlowEntry>): Promise<CashFlowEntry> {
+    return pb.collection('cash_flow_entries').update<CashFlowEntry>(id, data)
+  }
+
+  async deleteCashFlowEntry(id: string): Promise<void> {
+    await pb.collection('cash_flow_entries').delete(id)
+  }
+
   async listTenants(options?: ListOptions): Promise<ListResult<Tenant>> {
     const res = await pb
       .collection('tenants')
@@ -87,7 +121,7 @@ export class PocketBaseDataProvider implements DataProviderContract {
   }
 
   async subscribe(
-    collection: 'contacts' | 'messages',
+    collection: 'contacts' | 'messages' | 'cash_flow_entries',
     callback: () => void,
   ): Promise<UnsubscribeFn> {
     const fn = await pb.collection(collection).subscribe('*', () => callback())

@@ -1,5 +1,9 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js'
 import type {
+  CashFlowCategory,
+  CashFlowEntry,
+  CashFlowStatus,
+  CashFlowType,
   Contact,
   DataProviderContract,
   ListOptions,
@@ -7,6 +11,7 @@ import type {
   Message,
   MessageDirection,
   MessagePlatform,
+  NewCashFlowEntry,
   NewContact,
   NewMessage,
   Role,
@@ -113,6 +118,34 @@ function rowToRole(row: RoleRow): Role {
     tenant: row.tenant_id,
     name: row.name,
     permissions: row.permissions ?? undefined,
+    created: row.created_at,
+    updated: row.updated_at,
+  }
+}
+
+type CashFlowEntryRow = {
+  id: string
+  tenant_id: string
+  type: CashFlowType
+  description: string
+  category: CashFlowCategory
+  amount: number
+  status: CashFlowStatus
+  due_date: string | null
+  created_at: string
+  updated_at: string
+}
+
+function rowToCashFlowEntry(row: CashFlowEntryRow): CashFlowEntry {
+  return {
+    id: row.id,
+    tenant: row.tenant_id,
+    type: row.type,
+    description: row.description,
+    category: row.category,
+    amount: Number(row.amount),
+    status: row.status,
+    due_date: row.due_date ?? undefined,
     created: row.created_at,
     updated: row.updated_at,
   }
@@ -228,6 +261,64 @@ export class SupabaseDataProvider implements DataProviderContract {
     return rowToMessage(res.data as MessageRow)
   }
 
+  async listCashFlowEntries(options?: ListOptions): Promise<ListResult<CashFlowEntry>> {
+    const { from, to } = pageParams(options)
+    let q = this.client.from('cash_flow_entries').select('*', { count: 'exact' }).range(from, to)
+    const order = toPostgrestOrder(options?.sort)
+    if (order) q = q.order(order)
+    const res = await q
+    if (res.error) throw res.error
+    return this.toListResult<CashFlowEntry>({
+      data: (res.data ?? []).map(rowToCashFlowEntry),
+      count: res.count,
+    })
+  }
+
+  async getCashFlowEntry(id: string): Promise<CashFlowEntry> {
+    const res = await this.client.from('cash_flow_entries').select('*').eq('id', id).single()
+    if (res.error) throw res.error
+    return rowToCashFlowEntry(res.data as CashFlowEntryRow)
+  }
+
+  async createCashFlowEntry(data: NewCashFlowEntry): Promise<CashFlowEntry> {
+    const payload = {
+      tenant_id: data.tenant,
+      type: data.type,
+      description: data.description,
+      category: data.category,
+      amount: data.amount,
+      status: data.status,
+      due_date: data.due_date ?? null,
+    }
+    const res = await this.client.from('cash_flow_entries').insert(payload).select('*').single()
+    if (res.error) throw res.error
+    return rowToCashFlowEntry(res.data as CashFlowEntryRow)
+  }
+
+  async updateCashFlowEntry(id: string, data: Partial<NewCashFlowEntry>): Promise<CashFlowEntry> {
+    const payload: Record<string, unknown> = {}
+    if (data.tenant !== undefined) payload.tenant_id = data.tenant
+    if (data.type !== undefined) payload.type = data.type
+    if (data.description !== undefined) payload.description = data.description
+    if (data.category !== undefined) payload.category = data.category
+    if (data.amount !== undefined) payload.amount = data.amount
+    if (data.status !== undefined) payload.status = data.status
+    if (data.due_date !== undefined) payload.due_date = data.due_date ?? null
+    const res = await this.client
+      .from('cash_flow_entries')
+      .update(payload)
+      .eq('id', id)
+      .select('*')
+      .single()
+    if (res.error) throw res.error
+    return rowToCashFlowEntry(res.data as CashFlowEntryRow)
+  }
+
+  async deleteCashFlowEntry(id: string): Promise<void> {
+    const res = await this.client.from('cash_flow_entries').delete().eq('id', id)
+    if (res.error) throw res.error
+  }
+
   async listTenants(options?: ListOptions): Promise<ListResult<Tenant>> {
     const { from, to } = pageParams(options)
     let q = this.client.from('tenants').select('*', { count: 'exact' }).range(from, to)
@@ -255,7 +346,7 @@ export class SupabaseDataProvider implements DataProviderContract {
   }
 
   async subscribe(
-    collection: 'contacts' | 'messages',
+    collection: 'contacts' | 'messages' | 'cash_flow_entries',
     callback: () => void,
   ): Promise<UnsubscribeFn> {
     const channel = this.client

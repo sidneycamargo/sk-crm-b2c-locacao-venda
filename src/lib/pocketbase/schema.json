@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-28T14:47:09.405Z",
+  "generatedAt": "2026-11-28T15:07:16.520Z",
   "collections": [
     {
       "name": "users",
@@ -147,6 +147,18 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "can_view_cash_flow",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "can_manage_cash_flow",
+          "type": "bool",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": []
@@ -277,6 +289,91 @@
         }
       ],
       "indexes": []
+    },
+    {
+      "name": "cash_flow_entries",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && tenant = @request.auth.tenant && @request.auth.role.can_view_cash_flow = true",
+        "view": "@request.auth.id != '' && tenant = @request.auth.tenant && @request.auth.role.can_view_cash_flow = true",
+        "create": "@request.auth.id != '' && tenant = @request.auth.tenant && @request.auth.role.can_manage_cash_flow = true",
+        "update": "@request.auth.id != '' && tenant = @request.auth.tenant && @request.auth.role.can_manage_cash_flow = true",
+        "delete": "@request.auth.id != '' && tenant = @request.auth.tenant && @request.auth.role.can_manage_cash_flow = true"
+      },
+      "fields": [
+        {
+          "name": "tenant",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "tenants"
+        },
+        {
+          "name": "type",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["entrada", "saida"]
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "category",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": [
+            "aluguel_recebido",
+            "venda_imovel",
+            "sinal_locacao",
+            "manutencao",
+            "comissao",
+            "impostos",
+            "despesas_administrativas",
+            "outras"
+          ]
+        },
+        {
+          "name": "amount",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["pago", "pendente"]
+        },
+        {
+          "name": "due_date",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_cash_flow_entries_tenant_date ON cash_flow_entries (tenant, due_date)"
+      ]
     }
   ]
 }
