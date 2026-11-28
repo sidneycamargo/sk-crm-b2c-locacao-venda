@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-28T20:34:48.040Z",
+  "generatedAt": "2026-11-28T20:42:47.144Z",
   "collections": [
     {
       "name": "users",
@@ -156,6 +156,12 @@
         },
         {
           "name": "can_manage_cash_flow",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "can_manage_deals",
           "type": "bool",
           "required": false,
           "system": false
@@ -634,6 +640,79 @@
         }
       ],
       "indexes": ["CREATE INDEX idx_deal_stages_pipeline ON deal_stages (pipeline, sort)"]
+    },
+    {
+      "name": "deals",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && tenant = @request.auth.tenant",
+        "view": "@request.auth.id != '' && tenant = @request.auth.tenant",
+        "create": "@request.auth.id != '' && tenant = @request.auth.tenant",
+        "update": "@request.auth.id != '' && tenant = @request.auth.tenant && @request.auth.role.can_manage_deals = true",
+        "delete": "@request.auth.id != '' && tenant = @request.auth.tenant"
+      },
+      "fields": [
+        {
+          "name": "tenant",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "tenants"
+        },
+        {
+          "name": "stage",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "deal_stages"
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "client",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "value",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "priority",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["high", "normal", "low"]
+        },
+        {
+          "name": "date_label",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_deals_tenant ON deals (tenant)"]
     }
   ]
 }

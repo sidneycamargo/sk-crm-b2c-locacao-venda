@@ -15,6 +15,8 @@ import {
 import { cn } from '@/lib/utils'
 import { useAppearance } from '@/hooks/use-appearance'
 import { useAuth } from '@/hooks/use-auth'
+import { usePermissions } from '@/hooks/use-permissions'
+import { toast } from '@/hooks/use-toast'
 import { PIPELINE_STAGES } from '@/lib/appearance'
 import {
   contrastText,
@@ -23,6 +25,7 @@ import {
   type PipelineWithStages,
 } from '@/lib/crm/pipelines-service'
 import { PipelinesModal } from '@/components/crm/PipelinesModal'
+import { listDeals, moveDeal, type Deal } from '@/lib/crm/deals-service'
 
 const PIPELINE_STORAGE_KEY = 'crm-selected-pipeline-id'
 
@@ -94,6 +97,18 @@ function formatBRL(value: number): string {
   })
 }
 
+/** Cartão exibido no kanban: negócio real (persistido) ou demonstração local. */
+interface KanbanCard {
+  id: string
+  stageId: string | null
+  title: string
+  client: string
+  value: number
+  priority: 'high' | 'normal' | 'low'
+  date: string
+  persisted: boolean
+}
+
 /** Coluna do kanban para renderizar, vinda do pipeline ou do fallback clássico. */
 interface DisplayStage {
   id: string
@@ -112,6 +127,9 @@ export default function CRM() {
   const [tab, setTab] = useState<(typeof TABS)[number]>('Kanban')
   const [search, setSearch] = useState('')
   const [dragId, setDragId] = useState<string | null>(null)
+  const [deals, setDeals] = useState<Deal[] | null>(null)
+  // Arrastar negócios é restrito a administrador e gestor (can_manage_deals).
+  const { canManageDeals } = usePermissions()
   const [pipelines, setPipelines] = useState<PipelineWithStages[]>([])
   const [selectedPipelineId, setSelectedPipelineId] = useState(
     () => localStorage.getItem(PIPELINE_STORAGE_KEY) ?? '',
@@ -172,22 +190,80 @@ export default function CRM() {
     [selected, stages],
   )
 
+  // Negócios reais do tenant (coleção deals). Sem negócios salvos, o kanban
+  // mostra os cartões de demonstração, que não são persistidos.
+  useEffect(() => {
+    if (!tenantId) return
+    let active = true
+    listDeals(tenantId)
+      .then((list) => {
+        if (active) setDeals(list)
+      })
+      .catch(() => {
+        if (active) setDeals([])
+      })
+    return () => {
+      active = false
+    }
+  }, [tenantId])
+
+  const kanbanCards: KanbanCard[] = useMemo(() => {
+    if (deals && deals.length > 0) {
+      return deals.map((d) => ({
+        id: d.id,
+        stageId: d.stage,
+        title: d.title,
+        client: d.client,
+        value: d.value,
+        priority: d.priority,
+        date: d.date_label,
+        persisted: true,
+      }))
+    }
+    return cards.map((c) => ({
+      id: c.id,
+      stageId: columnIdOf(c),
+      title: c.title,
+      client: c.client,
+      value: c.value,
+      priority: c.priority,
+      date: c.date,
+      persisted: false,
+    }))
+  }, [deals, cards, columnIdOf])
+
   const visible = useMemo(
     () =>
-      cards.filter(
+      kanbanCards.filter(
         (c) =>
           !search ||
           c.title.toLowerCase().includes(search.toLowerCase()) ||
           c.client.toLowerCase().includes(search.toLowerCase()),
       ),
-    [cards, search],
+    [kanbanCards, search],
   )
 
-  const handleDrop = (columnId: string) => {
-    // Com dados de demonstração o cartão fica no estado local; a coluna de
-    // destino é a fase real do pipeline selecionado.
-    void columnId
+  const canDragCard = (card: KanbanCard) => canManageDeals && card.persisted
+
+  // Muda a fase do negócio (otimista) e persiste na coleção deals. O servidor
+  // também recusa a mudança para perfis sem can_manage_deals.
+  const moveCard = async (cardId: string, stageId: string | null) => {
     setDragId(null)
+    const card = kanbanCards.find((c) => c.id === cardId)
+    if (!canManageDeals || !card || !card.persisted || !stageId || card.stageId === stageId) return
+    const previous = deals
+    setDeals((prev) => prev?.map((d) => (d.id === cardId ? { ...d, stage: stageId } : d)) ?? prev)
+    try {
+      const saved = await moveDeal(cardId, stageId)
+      setDeals((prev) => prev?.map((d) => (d.id === saved.id ? saved : d)) ?? prev)
+    } catch {
+      setDeals(previous)
+      toast({
+        variant: 'destructive',
+        title: 'Não foi possível mover o negócio',
+        description: 'Tente novamente.',
+      })
+    }
   }
 
   return (
@@ -295,14 +371,19 @@ export default function CRM() {
       {/* Kanban com colunas coloridas por fase do pipeline selecionado */}
       <div className="flex flex-1 gap-4 overflow-x-auto pb-3 custom-scrollbar">
         {stages.map((stage) => {
-          const stageCards = visible.filter((c) => columnIdOf(c) === stage.id)
+          const stageCards = visible.filter((c) => c.stageId === stage.id)
           const total = stageCards.reduce((acc, c) => acc + c.value, 0)
           return (
             <section
               key={stage.id}
               aria-label={`Fase ${stage.name}`}
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={() => handleDrop(stage.id)}
+              onDragOver={(e) => {
+                if (canManageDeals) e.preventDefault()
+              }}
+              onDrop={(e) => {
+                e.preventDefault()
+                if (dragId) void moveCard(dragId, stage.id)
+              }}
               className="flex w-[280px] shrink-0 flex-col rounded-xl"
             >
               <header
@@ -329,12 +410,20 @@ export default function CRM() {
                 {stageCards.map((card) => (
                   <article
                     key={card.id}
-                    draggable
-                    onDragStart={() => setDragId(card.id)}
+                    draggable={canDragCard(card)}
+                    onDragStart={(e) => {
+                      if (!canDragCard(card)) {
+                        e.preventDefault()
+                        return
+                      }
+                      setDragId(card.id)
+                      e.dataTransfer.setData('text/plain', card.id)
+                    }}
                     onDragEnd={() => setDragId(null)}
                     aria-label={`Negócio ${card.title}`}
                     className={cn(
-                      'group cursor-grab rounded-lg bg-card p-3 shadow-md transition active:cursor-grabbing motion-reduce:transition-none',
+                      'group rounded-lg bg-card p-3 shadow-md transition motion-reduce:transition-none',
+                      canDragCard(card) ? 'cursor-grab active:cursor-grabbing' : 'cursor-default',
                       dragId === card.id && 'opacity-50',
                     )}
                   >

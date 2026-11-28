@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import {
   ChevronDown,
@@ -24,21 +24,20 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { useAuth } from '@/hooks/use-auth'
 import { useAppearance } from '@/hooks/use-appearance'
 import { usePermissions } from '@/hooks/use-permissions'
-import { TOPBAR_MENUS, resolveActiveSection, type TopbarItem } from '@/lib/navigation'
+import { useOverflowCount } from '@/hooks/use-overflow-count'
+import { TopbarMoreDropdown, triggerClass } from '@/components/topbar-more-menu'
+import {
+  COMING_SOON_ROUTE,
+  TOPBAR_MENUS,
+  resolveActiveSection,
+  type TopbarItem,
+} from '@/lib/navigation'
 
 /**
  * Topbar = menu DA SEÇÃO ativa na sidebar (padrão Bitrix24): cada item abre um
  * dropdown, a aba ativa fica com "pill" realçado. Nenhum item aqui se repete
  * na sidebar. Ação/tema/usuário ficam à direita.
  */
-
-function triggerClass(active: boolean) {
-  return `flex items-center gap-1 rounded-full px-3 py-1.5 text-sm font-medium transition-colors motion-reduce:transition-none outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring ${
-    active
-      ? 'bg-white/95 text-[#1B0F44] shadow-sm hover:bg-white'
-      : 'text-sidebar-foreground/90 hover:bg-sidebar-accent hover:text-sidebar-foreground'
-  }`
-}
 
 /**
  * Item da topbar: clique abre o dropdown com os sub-itens, e cada sub-item
@@ -73,6 +72,8 @@ export function Topbar({ onToggleSidebar }: { onToggleSidebar: () => void }) {
   const { settings, toggleTheme } = useAppearance()
   const { canViewCashFlow } = usePermissions()
   const location = useLocation()
+  const navRef = useRef<HTMLDivElement>(null)
+  const measureRef = useRef<HTMLDivElement>(null)
 
   const section = resolveActiveSection(location.pathname)
   const menu = TOPBAR_MENUS[section] ?? []
@@ -103,6 +104,24 @@ export function Topbar({ onToggleSidebar }: { onToggleSidebar: () => void }) {
       (location.pathname === m.to || location.pathname.startsWith(m.to + '/')),
   )
 
+  // Itens que não cabem na largura da barra vão para o "Mais" (com o próprio
+  // "Mais" da seção, quando existir, ou um "Mais" criado só para o overflow).
+  const mais = visibleMenu.find((item) => item.label === 'Mais')
+  const regular = visibleMenu.filter((item) => item !== mais)
+  const host: TopbarItem = mais ?? { label: 'Mais', to: COMING_SOON_ROUTE, children: [] }
+  const fit = useOverflowCount({
+    containerRef: navRef,
+    measureRef,
+    itemCount: regular.length,
+    hostAlwaysVisible: Boolean(mais),
+    gap: 4,
+    key: visibleMenu.map((item) => item.label).join('|'),
+  })
+  const shown = regular.slice(0, fit)
+  const overflow = regular.slice(fit)
+  const showHost = Boolean(mais) || overflow.length > 0
+  const hostActive = Boolean(activeItem) && overflow.some((item) => item.to === activeItem?.to)
+
   return (
     <header className="fixed inset-x-0 top-0 z-50 h-14 flex items-stretch bg-sidebar pl-3 lg:pl-0 text-sidebar-foreground shadow-md">
       <Button
@@ -128,18 +147,37 @@ export function Topbar({ onToggleSidebar }: { onToggleSidebar: () => void }) {
       <div className="flex-1 min-w-0 h-full">
         <div className="mx-auto flex h-full w-full max-w-7xl items-center gap-2 px-4 sm:px-6">
           {/* Menu da seção ativa (muda conforme a sidebar) */}
-          <nav
-            aria-label="Menu da seção"
-            className="flex-1 min-w-0 overflow-x-auto custom-scrollbar"
-          >
-            <div className="flex items-center gap-1">
-              {visibleMenu.map((item) => {
-                const active = activeItem?.to === item.to
-                // Todo item abre dropdown com seus sub-itens (navegáveis).
-                return <SectionMenuDropdown key={item.label} item={item} active={active} />
-              })}
+          <div ref={navRef} className="relative flex flex-1 min-w-0 items-center">
+            <nav aria-label="Menu da seção" className="min-w-0 overflow-hidden">
+              <div className="flex items-center gap-1">
+                {shown.map((item) => {
+                  const active = activeItem?.to === item.to
+                  // Todo item abre dropdown com seus sub-itens (navegáveis).
+                  return <SectionMenuDropdown key={item.label} item={item} active={active} />
+                })}
+                {showHost && (
+                  <TopbarMoreDropdown host={host} overflow={overflow} active={hostActive} />
+                )}
+              </div>
+            </nav>
+            {/* Medição oculta: renderiza todos os itens para saber a largura de cada um. */}
+            <div
+              ref={measureRef}
+              aria-hidden="true"
+              className="pointer-events-none invisible absolute left-0 top-0 flex items-center gap-1 whitespace-nowrap"
+            >
+              {regular.map((item) => (
+                <span key={item.label} className={triggerClass(false)}>
+                  {item.label}
+                  <ChevronDown className="h-3.5 w-3.5 opacity-70" />
+                </span>
+              ))}
+              <span className={triggerClass(false)}>
+                {host.label}
+                <ChevronDown className="h-3.5 w-3.5 opacity-70" />
+              </span>
             </div>
-          </nav>
+          </div>
 
           <div className="relative hidden xl:block w-44 shrink-0">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-sidebar-foreground/60" />

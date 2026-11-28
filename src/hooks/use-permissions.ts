@@ -18,9 +18,15 @@ import { getBackendProvider, getSupabaseClient } from '@/lib/data'
 interface Permissions {
   canViewCashFlow: boolean
   canManageCashFlow: boolean
+  /** Pode mover negócios entre as fases do kanban (administrador e gestor). */
+  canManageDeals: boolean
 }
 
-const NO_ACCESS: Permissions = { canViewCashFlow: false, canManageCashFlow: false }
+const NO_ACCESS: Permissions = {
+  canViewCashFlow: false,
+  canManageCashFlow: false,
+  canManageDeals: false,
+}
 
 // Fallback por nome de role enquanto o Supabase não expõe os booleanos.
 const ROLE_NAMES_WITH_ACCESS = ['Super Admin', 'Gestor', 'administrador', 'Administrador']
@@ -29,6 +35,7 @@ function permissionsFromRoleRecord(record: any): Permissions {
   return {
     canViewCashFlow: record?.can_view_cash_flow === true,
     canManageCashFlow: record?.can_manage_cash_flow === true,
+    canManageDeals: record?.can_manage_deals === true,
   }
 }
 
@@ -54,6 +61,7 @@ export function usePermissions(): Permissions & { loading: boolean } {
       setRoleRecord({
         can_view_cash_flow: perms?.canViewCashFlow === true,
         can_manage_cash_flow: perms?.canManageCashFlow === true,
+        can_manage_deals: perms?.canManageDeals === true,
       })
       setLoading(false)
       return () => {
@@ -91,7 +99,11 @@ export function usePermissions(): Permissions & { loading: boolean } {
           if (!active) return
           setRoleRecord(
             data
-              ? { ...data, can_view_cash_flow: ROLE_NAMES_WITH_ACCESS.includes(data.name) }
+              ? {
+                  ...data,
+                  can_view_cash_flow: ROLE_NAMES_WITH_ACCESS.includes(data.name),
+                  can_manage_deals: ROLE_NAMES_WITH_ACCESS.includes(data.name),
+                }
               : null,
           )
           setLoading(false)
