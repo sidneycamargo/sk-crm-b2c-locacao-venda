@@ -45,6 +45,28 @@ type ContactRow = {
   updated_at: string
 }
 
+/** Campos extras de cadastro (opcional no banco: base antiga sem as colunas). */
+type ContactExtras = {
+  document_type?: string | null
+  document_number?: string | null
+  sexo?: string | null
+  data_nascimento?: string | null
+  estado_civil?: string | null
+  nacionalidade?: string | null
+  profissao?: string | null
+  endereco?: string | null
+  numero?: string | null
+  complemento?: string | null
+  bairro?: string | null
+  cidade?: string | null
+  estado?: string | null
+  cep?: string | null
+  extra_phones?: { value: string; label?: string }[] | null
+  extra_emails?: { value: string; label?: string }[] | null
+  cpf_cnpj?: string | null
+  vendas?: { origem: string; valor: string }[] | null
+}
+
 type MessageRow = {
   id: string
   tenant_id: string
@@ -74,15 +96,35 @@ type RoleRow = {
   updated_at: string
 }
 
-function rowToContact(row: ContactRow): Contact {
+function rowToContact(row: ContactRow & ContactExtras): Contact {
+  const opt = (v: string | null | undefined) =>
+    v === null || v === undefined || v === '' ? undefined : v
   return {
     id: row.id,
     tenant: row.tenant_id,
     name: row.name,
-    email: row.email ?? undefined,
-    phone: row.phone ?? undefined,
-    type: row.type ?? undefined,
-    source: row.source ?? undefined,
+    email: opt(row.email),
+    phone: opt(row.phone),
+    type: opt(row.type),
+    source: opt(row.source),
+    document_type: opt(row.document_type),
+    document_number: opt(row.document_number),
+    sexo: opt(row.sexo),
+    data_nascimento: opt(row.data_nascimento),
+    estado_civil: opt(row.estado_civil),
+    nacionalidade: opt(row.nacionalidade),
+    profissao: opt(row.profissao),
+    endereco: opt(row.endereco),
+    numero: opt(row.numero),
+    complemento: opt(row.complemento),
+    bairro: opt(row.bairro),
+    cidade: opt(row.cidade),
+    estado: opt(row.estado),
+    cep: opt(row.cep),
+    extra_phones: row.extra_phones ?? undefined,
+    extra_emails: row.extra_emails ?? undefined,
+    cpf_cnpj: opt(row.cpf_cnpj),
+    vendas: row.vendas ?? undefined,
     created: row.created_at,
     updated: row.updated_at,
   }
@@ -222,17 +264,35 @@ export class SupabaseDataProvider implements DataProviderContract {
   }
 
   async createContact(data: NewContact): Promise<Contact> {
-    const payload = {
+    const payload: Record<string, unknown> = {
       tenant_id: data.tenant,
       name: data.name,
       email: data.email ?? null,
       phone: data.phone ?? null,
       type: data.type ?? null,
       source: data.source ?? null,
+      document_type: data.document_type ?? null,
+      document_number: data.document_number ?? null,
+      sexo: data.sexo ?? null,
+      data_nascimento: data.data_nascimento ?? null,
+      estado_civil: data.estado_civil ?? null,
+      nacionalidade: data.nacionalidade ?? null,
+      profissao: data.profissao ?? null,
+      endereco: data.endereco ?? null,
+      numero: data.numero ?? null,
+      complemento: data.complemento ?? null,
+      bairro: data.bairro ?? null,
+      cidade: data.cidade ?? null,
+      estado: data.estado ?? null,
+      cep: data.cep ?? null,
+      extra_phones: data.extra_phones ?? [],
+      extra_emails: data.extra_emails ?? [],
+      cpf_cnpj: data.cpf_cnpj ?? null,
+      vendas: data.vendas ?? [],
     }
     const res = await this.client.from('contacts').insert(payload).select('*').single()
     if (res.error) throw res.error
-    return rowToContact(res.data as ContactRow)
+    return rowToContact(res.data as ContactRow & ContactExtras)
   }
 
   async listMessages(options?: ListOptions): Promise<ListResult<Message>> {

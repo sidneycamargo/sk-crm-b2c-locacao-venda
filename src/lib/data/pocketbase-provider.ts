@@ -45,7 +45,16 @@ export class PocketBaseDataProvider implements DataProviderContract {
   }
 
   async createContact(data: NewContact): Promise<Contact> {
-    return pb.collection('contacts').create<Contact>(data)
+    // Envia só o que o usuário preencheu: a coleção tem campo email com
+    // formato validado, e string vazia seria rejeitada.
+    const payload: Record<string, unknown> = { tenant: data.tenant, name: data.name }
+    for (const [key, value] of Object.entries(data)) {
+      if (key === 'tenant' || key === 'name') continue
+      if (typeof value === 'string' && value.trim() === '') continue
+      if (Array.isArray(value) && value.length === 0) continue
+      payload[key] = value
+    }
+    return pb.collection('contacts').create<Contact>(payload as NewContact)
   }
 
   async listMessages(options?: ListOptions): Promise<ListResult<Message>> {

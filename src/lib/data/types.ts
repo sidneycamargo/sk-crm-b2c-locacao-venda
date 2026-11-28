@@ -43,6 +43,25 @@ export interface Contact {
   phone?: string
   type?: string
   source?: string
+  /** Telefone/e-mail principal já vem em phone/email; os extras são listas. */
+  extra_phones?: { value: string; label?: string }[]
+  extra_emails?: { value: string; label?: string }[]
+  cpf_cnpj?: string
+  vendas?: { origem: string; valor: string }[]
+  document_type?: string
+  document_number?: string
+  sexo?: string
+  data_nascimento?: string
+  estado_civil?: string
+  nacionalidade?: string
+  profissao?: string
+  endereco?: string
+  numero?: string
+  complemento?: string
+  bairro?: string
+  cidade?: string
+  estado?: string
+  cep?: string
   created: string
   updated: string
 }

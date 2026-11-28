@@ -1,170 +1,297 @@
-import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { useMemo, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { ArrowLeft, Loader2, Mail, MapPin, Phone, Save, ShoppingBag, UserRound } from 'lucide-react'
+
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useToast } from '@/hooks/use-toast'
 import { useAuth } from '@/hooks/use-auth'
 import { getDataProvider } from '@/lib/data'
+import type { NewContact } from '@/lib/data/types'
+
+import {
+  contactFormSchema,
+  EMPTY_CONTACT_FORM,
+  validateEmailEntry,
+  validatePhoneEntry,
+  validateVendaEntry,
+  type ContactFormSchema,
+  type ContactFormValues,
+  type EmailEntry,
+  type PhoneEntry,
+  type VendasEntry,
+} from '@/lib/crm/contact-form-schema'
+import {
+  ClienteFields,
+  DocumentoFields,
+  EmailsFields,
+  EnderecoFields,
+  PhonesFields,
+  VendasFields,
+} from './contato/form-sections'
+
+type TabKey = 'cliente' | 'endereco' | 'vendas' | 'telefones' | 'emails'
+
+const TABS: { key: TabKey; label: string; icon: typeof UserRound }[] = [
+  { key: 'cliente', label: 'Cliente', icon: UserRound },
+  { key: 'endereco', label: 'Endereço', icon: MapPin },
+  { key: 'vendas', label: 'Vendas', icon: ShoppingBag },
+  { key: 'telefones', label: 'Telefones', icon: Phone },
+  { key: 'emails', label: 'E-mails', icon: Mail },
+]
+
+const INITIAL_PHONES: PhoneEntry[] = [{ value: '', label: 'Pessoal' }]
+const INITIAL_EMAILS: EmailEntry[] = [{ value: '', label: 'Pessoal' }]
+
+const schema = contactFormSchema as unknown as z.ZodType<ContactFormSchema>
 
 export default function ContactForm() {
   const navigate = useNavigate()
   const { toast } = useToast()
   const { user } = useAuth()
-  const currentDate = new Date().toLocaleDateString('pt-BR')
+  const provider = useMemo(() => getDataProvider(), [])
 
-  const [formData, setFormData] = useState({
-    name: '',
-    email: '',
-    phone: '',
-    type: 'Lead',
-    source: 'Manual',
+  const [tab, setTab] = useState<TabKey>('cliente')
+  const [phones, setPhones] = useState<PhoneEntry[]>(INITIAL_PHONES)
+  const [emails, setEmails] = useState<EmailEntry[]>(INITIAL_EMAILS)
+  const [listErrors, setListErrors] = useState<Record<string, string>>({})
+  const [saving, setSaving] = useState(false)
+
+  const {
+    handleSubmit,
+    setValue,
+    watch,
+    formState: { errors },
+  } = useForm<ContactFormSchema>({
+    resolver: zodResolver(schema),
+    defaultValues: EMPTY_CONTACT_FORM,
+    mode: 'onSubmit',
   })
 
-  const handleSave = async () => {
-    if (!user?.tenant) {
-      toast({ title: 'Erro', description: 'Usuário sem tenant vinculado.', variant: 'destructive' })
-      return
+  const values = watch() as ContactFormValues
+  const set = <K extends keyof ContactFormValues>(key: K, v: ContactFormValues[K]) =>
+    setValue(key, v, { shouldValidate: false })
+
+  const onInvalid = (formErrors: typeof errors) => {
+    const collected: Record<string, string> = {}
+    for (const [key, value] of Object.entries(formErrors)) {
+      if (value && typeof value === 'object' && 'message' in value) {
+        collected[key] = (value as { message: string }).message
+      }
     }
-    if (!formData.name) {
+    setListErrors({})
+    const firstTab = (Object.keys(collected)[0] ?? 'cliente') as TabKey
+    setTab(TABS.some((t) => t.key === firstTab) ? firstTab : 'cliente')
+    toast({
+      variant: 'destructive',
+      title: 'Revise o formulário',
+      description: Object.values(collected)[0] ?? 'Há campos inválidos.',
+    })
+  }
+
+  const onSubmit = async (form: ContactFormSchema) => {
+    // Validações das listas dinâmicas (telefones, e-mails, vendas)
+    const listErrs: Record<string, string> = {}
+    phones.forEach((p, i) => {
+      const err = validatePhoneEntry(p)
+      if (err) listErrs[`phone.${i}`] = err
+    })
+    emails.forEach((em, i) => {
+      const err = validateEmailEntry(em)
+      if (err) listErrs[`email.${i}`] = err
+    })
+    ;(form.vendas ?? []).forEach((v: VendasEntry, i: number) => {
+      const err = validateVendaEntry(v)
+      if (err) listErrs[`vendas.${i}`] = err
+    })
+
+    setListErrors(listErrs)
+    if (Object.keys(listErrs).length > 0) {
+      const firstKey = Object.keys(listErrs)[0]
+      setTab(
+        firstKey.startsWith('phone.')
+          ? 'telefones'
+          : firstKey.startsWith('email.')
+            ? 'emails'
+            : 'vendas',
+      )
       toast({
-        title: 'Atenção',
-        description: 'O campo nome é obrigatório.',
         variant: 'destructive',
+        title: 'Revise o formulário',
+        description: Object.values(listErrs)[0],
       })
       return
     }
 
+    const filledPhones = phones.filter((p) => p.value.replace(/\D/g, '').length > 0)
+    const filledEmails = emails.filter((em) => em.value.trim() !== '')
+
+    const payload: NewContact = {
+      name: form.name.trim(),
+      email: form.email.trim() || filledEmails[0]?.value.trim() || '',
+      phone: form.whatsapp.replace(/\D/g, '') || filledPhones[0]?.value.replace(/\D/g, '') || '',
+      type: form.organizacao,
+      source: form.origemLead,
+      status: 'Ativo',
+      cpf_cnpj: form.cpfCnpj.replace(/\D/g, ''),
+      document_type: form.tipoDocumento,
+      document_number: form.documento.trim(),
+      sexo: form.sexo,
+      data_nascimento: form.dataNascimento || undefined,
+      estado_civil: form.estadoCivil,
+      nacionalidade: form.nacionalidade,
+      profissao: form.profissao,
+      endereco: form.endereco.trim(),
+      numero: form.numero.trim(),
+      complemento: form.complemento.trim(),
+      bairro: form.bairro.trim(),
+      cidade: form.cidade.trim(),
+      estado: form.estado,
+      cep: form.cep.replace(/\D/g, ''),
+      extra_phones: filledPhones.map((p) => ({ value: p.value, label: p.label })),
+      extra_emails: filledEmails.map((em) => ({ value: em.value.trim(), label: em.label })),
+      vendas: (form.vendas ?? []).map((v) => ({ origem: v.origem, valor: v.valor })),
+    }
+
+    setSaving(true)
     try {
-      await getDataProvider().createContact({
-        ...formData,
-        tenant: user.tenant,
-      } as any)
-      toast({ title: 'Sucesso!', description: 'Contato registrado com sucesso no sistema.' })
+      const created = await provider.createContact({
+        ...payload,
+        tenant: String(user?.tenant ?? ''),
+      })
+      toast({
+        title: 'Contato salvo!',
+        description: `${created.name} foi adicionado à lista de contatos.`,
+      })
       navigate('/contatos')
-    } catch (e: any) {
-      toast({ title: 'Erro ao salvar', description: e.message, variant: 'destructive' })
+    } catch (err) {
+      toast({
+        variant: 'destructive',
+        title: 'Erro ao salvar',
+        description: err instanceof Error ? err.message : 'Tente novamente em instantes.',
+      })
+    } finally {
+      setSaving(false)
     }
   }
 
+  const sectionProps = {
+    values,
+    errors: Object.fromEntries(
+      Object.entries(errors).map(([k, v]) => [
+        k,
+        (v as { message?: string } | undefined)?.message ?? '',
+      ]),
+    ) as Record<string, string>,
+    set,
+  }
+
   return (
-    <div className="max-w-5xl mx-auto bg-white border rounded-sm shadow-sm overflow-hidden animate-fade-in">
-      <div className="bg-[#334155] text-white px-6 py-4 flex justify-between items-center">
-        <h1 className="text-lg font-medium tracking-wide uppercase">NOVO REGISTRO DE CONTATOS</h1>
-        <span className="text-sm font-medium">{currentDate}</span>
-      </div>
-
-      <div className="border-b px-6 py-3 flex justify-center gap-3 bg-slate-50/50">
-        <Button
-          onClick={handleSave}
-          variant="outline"
-          className="border-slate-300 font-normal hover:bg-slate-100"
-        >
-          Incluir
-        </Button>
-        <Button
-          onClick={() => navigate('/contatos')}
-          variant="outline"
-          className="border-slate-300 font-normal hover:bg-slate-100"
-        >
-          Cancelar
-        </Button>
-      </div>
-
-      <div className="p-6">
-        <Tabs defaultValue="cliente" className="w-full">
-          <TabsList className="bg-transparent border-b rounded-none w-full justify-start h-auto p-0 space-x-1">
-            <TabsTrigger
-              value="cliente"
-              className="rounded-t-md rounded-b-none border border-b-0 border-transparent data-[state=active]:border-slate-200 data-[state=active]:bg-white py-2 px-6 font-semibold"
-            >
-              Cliente
-            </TabsTrigger>
-          </TabsList>
-
-          <div className="border border-t-0 p-6 min-h-[400px]">
-            <TabsContent
-              value="cliente"
-              className="m-0 mt-4 focus-visible:outline-none grid gap-6 max-w-2xl"
-            >
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2 col-span-2">
-                  <Label>
-                    Nome Completo <span className="text-red-500">*</span>
-                  </Label>
-                  <Input
-                    value={formData.name}
-                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    placeholder="Nome do contato"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label>E-mail</Label>
-                  <Input
-                    type="email"
-                    value={formData.email}
-                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                    placeholder="email@exemplo.com"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label>Telefone / WhatsApp</Label>
-                  <Input
-                    value={formData.phone}
-                    onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                    placeholder="(00) 00000-0000"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label>Tipo</Label>
-                  <Select
-                    value={formData.type}
-                    onValueChange={(v) => setFormData({ ...formData, type: v })}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Selecione..." />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="Lead">Lead</SelectItem>
-                      <SelectItem value="Cliente">Cliente</SelectItem>
-                      <SelectItem value="Parceiro">Parceiro</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-2">
-                  <Label>Origem</Label>
-                  <Select
-                    value={formData.source}
-                    onValueChange={(v) => setFormData({ ...formData, source: v })}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Selecione..." />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="Manual">Manual</SelectItem>
-                      <SelectItem value="Indicação">Indicação</SelectItem>
-                      <SelectItem value="Site">Site</SelectItem>
-                      <SelectItem value="WhatsApp">WhatsApp</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-            </TabsContent>
+    <div className="min-h-dvh bg-muted/30">
+      <div className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
+        <div className="mb-6 flex items-start gap-3">
+          <Button
+            asChild
+            variant="ghost"
+            size="icon"
+            className="h-9 w-9 shrink-0 rounded-full"
+            aria-label="Voltar para a lista de contatos"
+          >
+            <Link to="/contatos">
+              <ArrowLeft aria-hidden className="h-4 w-4" />
+            </Link>
+          </Button>
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+              Novo cliente
+            </h1>
+            <p className="text-sm text-muted-foreground">
+              Preencha os dados do contato — você pode voltar e editar depois.
+            </p>
           </div>
-        </Tabs>
-      </div>
+        </div>
 
-      <div className="px-6 pb-6 pt-2">
-        <p className="text-[#a52a2a] text-sm font-semibold border-b pb-2">* Campos obrigatórios</p>
-        <div className="h-6 bg-slate-50 border-t mt-1"></div>
+        <form onSubmit={handleSubmit(onSubmit, onInvalid)} noValidate>
+          <Tabs value={tab} onValueChange={(v) => setTab(v as TabKey)}>
+            <TabsList className="mb-4 flex h-auto w-full flex-wrap justify-start gap-1 rounded-xl bg-muted p-1">
+              {TABS.map(({ key, label, icon: Icon }) => (
+                <TabsTrigger
+                  key={key}
+                  value={key}
+                  className="flex-1 gap-1.5 rounded-lg px-3 py-2 text-xs font-medium sm:text-sm"
+                >
+                  <Icon aria-hidden className="h-4 w-4" />
+                  {label}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+
+            <TabsContent value="cliente" className="mt-0 space-y-4">
+              <ClienteFields {...sectionProps} />
+            </TabsContent>
+            <TabsContent value="endereco" className="mt-0 space-y-4">
+              <EnderecoFields {...sectionProps} />
+            </TabsContent>
+            <TabsContent value="vendas" className="mt-0 space-y-4">
+              <VendasFields {...sectionProps} />
+            </TabsContent>
+            <TabsContent value="telefones" className="mt-0">
+              <PhonesFields
+                {...sectionProps}
+                phones={phones}
+                listErrors={listErrors}
+                setPhones={setPhones}
+              />
+            </TabsContent>
+            <TabsContent value="emails" className="mt-0">
+              <EmailsFields
+                {...sectionProps}
+                emails={emails}
+                listErrors={listErrors}
+                setEmails={setEmails}
+              />
+            </TabsContent>
+          </Tabs>
+
+          <div className="sticky bottom-0 mt-4 border-t bg-background/95 py-3 backdrop-blur supports-[backdrop-filter]:bg-background/80">
+            <div className="flex items-center justify-between gap-3">
+              <p className="hidden text-xs text-muted-foreground sm:block">
+                Campos com{' '}
+                <span aria-hidden className="text-destructive">
+                  *
+                </span>{' '}
+                são obrigatórios
+              </p>
+              <div className="flex w-full gap-2 sm:w-auto">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="flex-1 sm:flex-none"
+                  disabled={saving}
+                  onClick={() => navigate('/contatos')}
+                >
+                  Cancelar
+                </Button>
+                <Button
+                  type="submit"
+                  className="flex-1 bg-emerald-600 text-white hover:bg-emerald-700 sm:flex-none"
+                  disabled={saving}
+                >
+                  {saving ? (
+                    <Loader2 aria-hidden className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Save aria-hidden className="h-4 w-4" />
+                  )}
+                  Salvar cliente
+                </Button>
+              </div>
+            </div>
+          </div>
+        </form>
       </div>
     </div>
   )
