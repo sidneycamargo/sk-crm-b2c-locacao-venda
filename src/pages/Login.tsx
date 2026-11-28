@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Building2, AlertCircle } from 'lucide-react'
+import { Building2, AlertCircle, CheckCircle2 } from 'lucide-react'
 import { PasswordInput } from '@/components/PasswordInput'
 import { startOAuth2, useOAuth2Redirect, hasOAuth2Callback } from '@/hooks/use-oauth2-redirect'
 
@@ -28,6 +28,7 @@ export default function Login() {
   }
 
   const socialError = searchParams.get('social') === 'erro'
+  const passwordReset = searchParams.get('reset') === '1'
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -88,6 +89,12 @@ export default function Login() {
             {errorMsg && (
               <div className="p-3 bg-destructive/10 text-destructive text-sm rounded-md border border-destructive/30">
                 {errorMsg}
+              </div>
+            )}
+            {passwordReset && (
+              <div className="p-3 bg-green-50 text-green-700 text-sm rounded-md border border-green-100 flex gap-2 dark:bg-green-950/40 dark:text-green-300 dark:border-green-900">
+                <CheckCircle2 className="h-4 w-4 mt-0.5 shrink-0" aria-hidden="true" />
+                <span>Senha redefinida com sucesso. Faça login com a nova senha.</span>
               </div>
             )}
             {socialError && (
