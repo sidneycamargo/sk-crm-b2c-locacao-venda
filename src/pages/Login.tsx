@@ -30,14 +30,14 @@ export default function Login() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50 p-4 animate-fade-in">
+    <div className="min-h-dvh flex flex-col items-center justify-center p-4 animate-fade-in bg-gradient-to-br from-[#1B0F44] via-[#2A1B6E] to-[#0B1B4D] text-foreground">
       <div className="mb-8 flex flex-col items-center">
         <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-primary-foreground mb-4 shadow-md">
           <Building2 className="h-6 w-6" />
         </div>
         <h1 className="text-2xl font-bold">B2C CRM</h1>
       </div>
-      <Card className="w-full max-w-sm shadow-xl border-slate-200">
+      <Card className="w-full max-w-sm shadow-xl">
         <CardHeader className="text-center pb-2">
           <CardTitle>Acesso ao Sistema</CardTitle>
           <CardDescription>Faça login com seu e-mail, LDAP ou redes sociais.</CardDescription>
@@ -45,7 +45,7 @@ export default function Login() {
         <CardContent className="pt-4">
           <form onSubmit={handleLogin} className="space-y-4">
             {errorMsg && (
-              <div className="p-3 bg-red-50 text-red-600 text-sm rounded-md border border-red-100">
+              <div className="p-3 bg-destructive/10 text-destructive text-sm rounded-md border border-destructive/30">
                 {errorMsg}
               </div>
             )}
@@ -90,7 +90,7 @@ export default function Login() {
 
           <div className="mt-6 mb-6 flex items-center justify-between">
             <span className="border-b w-1/4"></span>
-            <span className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider">
+            <span className="text-[10px] text-muted-foreground font-semibold uppercase tracking-wider">
               Login Social
             </span>
             <span className="border-b w-1/4"></span>

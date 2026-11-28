@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-28T15:07:16.520Z",
+  "generatedAt": "2026-11-28T15:31:32.030Z",
   "collections": [
     {
       "name": "users",
@@ -374,6 +374,60 @@
       "indexes": [
         "CREATE INDEX idx_cash_flow_entries_tenant_date ON cash_flow_entries (tenant, due_date)"
       ]
+    },
+    {
+      "name": "appearance_settings",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && user = @request.auth.id",
+        "view": "@request.auth.id != '' && user = @request.auth.id",
+        "create": "@request.auth.id != '' && user = @request.auth.id",
+        "update": "@request.auth.id != '' && user = @request.auth.id",
+        "delete": "@request.auth.id != '' && user = @request.auth.id"
+      },
+      "fields": [
+        {
+          "name": "user",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "theme",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["light", "dark"]
+        },
+        {
+          "name": "accent",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "kanban_stages",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE UNIQUE INDEX idx_appearance_user ON appearance_settings (user)"]
     }
   ]
 }

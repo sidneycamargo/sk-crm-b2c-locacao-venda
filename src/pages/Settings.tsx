@@ -1,3 +1,4 @@
+import { AppearanceSettingsPage } from '@/pages/appearance/AppearanceSettingsPage'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
@@ -14,12 +15,17 @@ export default function Settings() {
         <p className="text-muted-foreground">Gerencie o sistema, acessos e integrações.</p>
       </div>
 
-      <Tabs defaultValue="permissions">
+      <Tabs defaultValue="appearance">
         <TabsList className="mb-4">
+          <TabsTrigger value="appearance">Aparência</TabsTrigger>
           <TabsTrigger value="permissions">Grupos e Permissões</TabsTrigger>
           <TabsTrigger value="integrations">LDAP / Login Social</TabsTrigger>
           <TabsTrigger value="company">Empresa</TabsTrigger>
         </TabsList>
+
+        <TabsContent value="appearance">
+          <AppearanceSettingsPage />
+        </TabsContent>
 
         <TabsContent value="permissions">
           <Card>

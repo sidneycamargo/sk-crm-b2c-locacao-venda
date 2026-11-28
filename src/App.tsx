@@ -17,6 +17,7 @@ import ForgotPassword from './pages/ForgotPassword'
 import CashFlow from './pages/CashFlow'
 import AccessDenied from './pages/AccessDenied'
 import { usePermissions } from './hooks/use-permissions'
+import { useAppearanceBoot } from './hooks/use-appearance'
 
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   const { user, loading } = useAuth()
@@ -38,43 +39,46 @@ const CashFlowRouteGuard = ({ children }: { children: React.ReactNode }) => {
   return children
 }
 
-const App = () => (
-  <BrowserRouter>
-    <AuthProvider>
-      <TooltipProvider>
-        <Toaster />
-        <Sonner />
-        <Routes>
-          <Route path="/login" element={<Login />} />
-          <Route path="/signup" element={<SignUp />} />
-          <Route path="/forgot-password" element={<ForgotPassword />} />
-          <Route
-            element={
-              <ProtectedRoute>
-                <Layout />
-              </ProtectedRoute>
-            }
-          >
-            <Route path="/" element={<Index />} />
-            <Route path="/crm" element={<CRM />} />
-            <Route path="/contatos" element={<Contacts />} />
-            <Route path="/contatos/novo" element={<ContactForm />} />
-            <Route path="/chat" element={<Chat />} />
-            <Route path="/configuracoes" element={<Settings />} />
+const App = () => {
+  useAppearanceBoot()
+  return (
+    <BrowserRouter>
+      <AuthProvider>
+        <TooltipProvider>
+          <Toaster />
+          <Sonner />
+          <Routes>
+            <Route path="/login" element={<Login />} />
+            <Route path="/signup" element={<SignUp />} />
+            <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route
-              path="/fluxo-de-caixa"
               element={
-                <CashFlowRouteGuard>
-                  <CashFlow />
-                </CashFlowRouteGuard>
+                <ProtectedRoute>
+                  <Layout />
+                </ProtectedRoute>
               }
-            />
-          </Route>
-          <Route path="*" element={<NotFound />} />
-        </Routes>
-      </TooltipProvider>
-    </AuthProvider>
-  </BrowserRouter>
-)
+            >
+              <Route path="/" element={<Index />} />
+              <Route path="/crm" element={<CRM />} />
+              <Route path="/contatos" element={<Contacts />} />
+              <Route path="/contatos/novo" element={<ContactForm />} />
+              <Route path="/chat" element={<Chat />} />
+              <Route path="/configuracoes" element={<Settings />} />
+              <Route
+                path="/fluxo-de-caixa"
+                element={
+                  <CashFlowRouteGuard>
+                    <CashFlow />
+                  </CashFlowRouteGuard>
+                }
+              />
+            </Route>
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </TooltipProvider>
+      </AuthProvider>
+    </BrowserRouter>
+  )
+}
 
 export default App
