@@ -62,6 +62,11 @@ export interface Contact {
   cidade?: string
   estado?: string
   cep?: string
+  created_by?: string
+  updated_by?: string
+  deleted?: boolean
+  deleted_by?: string
+  deleted_at?: string
   created: string
   updated: string
 }

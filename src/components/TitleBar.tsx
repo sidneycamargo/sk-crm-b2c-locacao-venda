@@ -1,65 +1,64 @@
 import { X } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { Button } from '@/components/ui/button'
 
 interface TitleBarProps {
-  /** Texto do título em negrito. */
+  /** Texto principal do título (exigência: destacado, à esquerda). */
   title: string
-  /** Ícone decorativo exibido antes do título (opcional). */
-  icon?: React.ReactNode
-  /** Botão X vermelho à direita. Em página inteira, omitir `onClose`. */
+  /** Texto de apoio opcional abaixo do título. */
+  description?: string
+  /** Botão X com fundo vermelho à direita (padrão: visível). */
   onClose?: () => void
-  /** Texto acessível do botão fechar (padrão: "Fechar"). */
+  /** Ícone opcional exibido antes do título. */
+  icon?: React.ReactNode
+  /** Rótulo acessível do botão X. */
   closeLabel?: string
-  /** Conteúdo extra à direita, antes do X (ex.: botões de ação). */
-  actions?: React.ReactNode
   className?: string
+  children?: React.ReactNode
 }
 
 /**
- * Barra de título padrão do CRM (modelo do usuário): faixa azul claríssima
- * ocupando o topo da tela/modal, título em negrito com ícone à esquerda e,
- * em modais, botão X vermelho arredondado no lado direito.
- *
- * - Modal: <TitleBar title="..." onClose={...} icon={<Shield .../>} />
- * - Página inteira: <TitleBar title="..." icon={...} /> (sem X)
- *
- * Em Dialog, usar no lugar de DialogHeader (o DialogContent do template já
- * esconde o X nativo quando há um filho com role="dialog"... ver dialog.tsx).
- *
- * O texto do título é propriedade do dono da tela (string estática do código);
- * o componente nunca renderiza HTML vindo de dados.
+ * Barra de título padrão dos cadastros, consultas e modais (pedido do
+ * usuário): faixa em tom azul claro no início da tela, título destacado à
+ * esquerda e botão X com fundo vermelho à direita.
  */
 export function TitleBar({
   title,
-  icon,
+  description,
   onClose,
-  closeLabel = 'Fechar',
-  actions,
+  icon,
+  closeLabel,
   className,
+  children,
 }: TitleBarProps) {
   return (
     <div
       className={cn(
-        'flex items-center gap-3 rounded-t-lg border-b border-sky-200/70 bg-sky-100/70 px-4 py-2.5 dark:border-sky-900/60 dark:bg-sky-950/50',
+        'flex items-center justify-between gap-3 rounded-lg border border-sky-200 bg-sky-100 px-4 py-3 dark:border-sky-900 dark:bg-sky-950/60',
         className,
       )}
     >
-      {icon ? <span className="shrink-0 text-sky-700 dark:text-sky-300">{icon}</span> : null}
-      <h2 className="min-w-0 flex-1 truncate text-base font-bold text-sky-950 dark:text-sky-100">
-        {title}
-      </h2>
-      {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
+      <div className="min-w-0">
+        <h1 className="flex items-center gap-2 truncate text-lg font-bold tracking-tight text-sky-900 dark:text-sky-100">
+          {icon}
+          <span className="truncate">{title}</span>
+        </h1>
+        {description ? (
+          <p className="truncate text-sm text-sky-700/80 dark:text-sky-300/80">{description}</p>
+        ) : null}
+        {children}
+      </div>
       {onClose ? (
-        <Button
+        <button
           type="button"
           onClick={onClose}
-          aria-label={closeLabel}
-          className="h-7 w-7 shrink-0 rounded-md bg-red-600 p-0 text-white shadow-sm hover:bg-red-700 focus-visible:ring-red-600 focus-visible:ring-offset-red-100 dark:focus-visible:ring-offset-sky-950"
+          aria-label={closeLabel ?? 'Fechar'}
+          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-red-600 text-white shadow-sm transition-colors hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 focus-visible:ring-offset-2"
         >
           <X className="h-4 w-4" aria-hidden="true" />
-        </Button>
+        </button>
       ) : null}
     </div>
   )
 }
+
+export default TitleBar

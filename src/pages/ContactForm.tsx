@@ -356,25 +356,13 @@ export default function ContactForm() {
     <div className="min-h-dvh bg-muted/30">
       <div className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
         <div className="mb-6 flex items-start gap-3">
-          <Button
-            asChild
-            variant="ghost"
-            size="icon"
-            className="h-9 w-9 shrink-0 rounded-full"
-            aria-label="Voltar para a lista de contatos"
-          >
-            <Link to="/contatos">
-              <ArrowLeft aria-hidden className="h-4 w-4" />
-            </Link>
-          </Button>
-          <div className="min-w-0 flex-1">
-            <h1 className="truncate text-xl font-bold tracking-tight text-foreground sm:text-2xl">
-              {editingContact ? 'Editar cliente' : 'Novo cliente'}
-            </h1>
-            <p className="text-sm text-muted-foreground">
-              Preencha os dados do contato — você pode voltar e editar depois.
-            </p>
-          </div>
+          <TitleBar
+            title={editingContact ? 'Editar cliente' : 'Novo cliente'}
+            description="Preencha os dados do contato — você pode voltar e editar depois."
+            icon={<UserRound className="h-5 w-5" aria-hidden="true" />}
+            onClose={() => navigate('/contatos')}
+            closeLabel="Voltar para a lista de contatos"
+          />
         </div>
 
         <form onSubmit={handleSubmit(onSubmit, onInvalid)} noValidate>

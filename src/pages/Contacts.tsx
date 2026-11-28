@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import {
@@ -6,13 +6,13 @@ import {
   ChevronLeft,
   ChevronRight,
   Loader2,
-  MoreVertical,
   Pencil,
   Plus,
   Search,
   ShieldCheck,
   Trash2,
   Users,
+  X,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -47,24 +47,26 @@ import type { Contact } from '@/lib/data/types'
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50, 100]
 
-/** Campos de contato pesquisados pela busca "por qualquer campo". */
+/** Campos de contato pesquisados pela busca "por qualquer campo" (schema real). */
 const SEARCH_FIELDS = [
   'name',
   'email',
   'phone',
-  'extra_phone',
-  'extra_email',
   'cpf_cnpj',
-  'address',
-  'address_number',
-  'neighborhood',
-  'city',
-  'state',
+  'document_number',
+  'endereco',
+  'numero',
+  'complemento',
+  'bairro',
+  'cidade',
+  'estado',
   'cep',
-  'notes',
-  'origin',
-  'organization',
-  'seller',
+  'nacionalidade',
+  'profissao',
+  'sexo',
+  'estado_civil',
+  'type',
+  'source',
 ] as const
 
 function escapeFilter(v: string) {
@@ -196,10 +198,7 @@ export default function Contacts() {
               aria-label="Limpar busca"
               className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-muted-foreground hover:bg-muted"
             >
-              <MoreVertical className="hidden" aria-hidden="true" />
-              <span aria-hidden="true" className="text-sm font-semibold">
-                ×
-              </span>
+              <X className="h-4 w-4" aria-hidden="true" />
             </button>
           )}
         </div>
@@ -314,10 +313,8 @@ interface ContactRowProps {
 }
 
 function ContactRow({ contact, onDeleted, onRequestDelete }: ContactRowProps) {
-  const [menuOpen, setMenuOpen] = useState(false)
-
-  const whatsapp = contact.phone || contact.extra_phone || ''
-  const email = contact.email || contact.extra_email || ''
+  const whatsapp = contact.phone || contact.extra_phones?.[0]?.value || ''
+  const email = contact.email || contact.extra_emails?.[0]?.value || ''
 
   return (
     <TableRow className="hover:bg-muted/40">
@@ -328,8 +325,8 @@ function ContactRow({ contact, onDeleted, onRequestDelete }: ContactRowProps) {
           </div>
           <div className="min-w-0">
             <p className="truncate font-medium">{contact.name || '(sem nome)'}</p>
-            {contact.organization ? (
-              <p className="truncate text-xs text-muted-foreground">{contact.organization}</p>
+            {contact.profissao ? (
+              <p className="truncate text-xs text-muted-foreground">{contact.profissao}</p>
             ) : null}
           </div>
         </div>
@@ -343,7 +340,7 @@ function ContactRow({ contact, onDeleted, onRequestDelete }: ContactRowProps) {
           {email ? <span className="text-xs text-muted-foreground">{email}</span> : null}
         </div>
       </TableCell>
-      <TableCell className="text-sm">{contact.city || '—'}</TableCell>
+      <TableCell className="text-sm">{contact.cidade || '—'}</TableCell>
       <TableCell className="text-right">
         <div className="flex items-center justify-end gap-1">
           <Button asChild variant="ghost" size="sm" className="h-8 text-primary">
@@ -360,8 +357,6 @@ function ContactRow({ contact, onDeleted, onRequestDelete }: ContactRowProps) {
           >
             <Trash2 className="mr-1 h-3.5 w-3.5" aria-hidden="true" /> Excluir
           </Button>
-          {menuOpen ? null : null}
-          <span className="sr-only">{setMenuOpen ? '' : ''}</span>
         </div>
       </TableCell>
     </TableRow>
@@ -465,7 +460,7 @@ function DeleteContactDialog({ contact, onClose, onDeleted }: DeleteContactDialo
 /** Exclusão com senha via hook server-side (valida senha + soft delete). */
 async function deleteContactWithPassword(contactId: string, password: string) {
   const token = pb.authStore.token
-  const res = await fetch(`${pb.baseUrl}/backend/v1/contacts/purge`, {
+  const res = await fetch(`${pb.baseURL}/backend/v1/contacts/delete`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -490,5 +485,5 @@ async function deleteContactWithPassword(contactId: string, password: string) {
     }
     throw new Error(message)
   }
-  return (await res.json()) as { ok: boolean; purged: string }
+  return (await res.json()) as { ok: boolean; softDeleted: string }
 }

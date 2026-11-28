@@ -1,133 +1,253 @@
 /**
- * Log de auditoria + soft delete para contatos (e entidades do CRM em geral).
+ * Log de auditoria + soft delete para contatos (e entidades do CRM).
  *
- * Toda criação/alteração/exclusão grava em audit_log: quem fez (usuário,
- * nome, e-mail), o que fez (ação + resumo do registro) e quando (created).
+ * Coleção audit_log (migração 0022): tenant, action, entity, record_id,
+ * record_label, user_id, user_name, details (json), created (autodate).
  *
- * Exclusão é SEMPRE lógica: o hook de delete do contacts intercepta a chamada
- * e marca o registro (deleted=true + quem/quando), nunca removendo a linha.
- * A limpeza definitiva (purge físico) é restrita ao administrador via
- * /backend/v1/contacts/purge (regra: role com can_manage_modules=true), que
- * exige a senha do próprio administrador para executar.
+ * Toda criação/alteração/exclusão grava em audit_log: quem fez (usuário),
+ * o que fez (ação + resumo do registro) e quando (created do log).
+ *
+ * Exclusão é SEMPRE lógica: DELETE direto em contacts é recusado; a exclusão
+ * lógica (deleted=true + quem/quando) passa pela rota
+ * /backend/v1/contacts/delete, que valida a senha do próprio usuário logado
+ * no backend. A limpeza definitiva (purge físico) é restrita a administrador
+ * (role.can_manage_modules ou criador do tenant) e também exige senha:
+ * /backend/v1/contacts/purge.
+ *
+ * IMPORTANTE (plataforma): callbacks rodam em pool de VMs separado — toda a
+ * lógica fica INLINE dentro de cada callback (sem funções de topo).
  */
 
 const AUDIT_ENTITIES = ['contacts', 'deals', 'tasks', 'cash_flow_entries']
 
-function actorFrom(e) {
-  const auth = e.auth
-  if (!auth || !auth.id) {
-    return { id: '', name: 'sistema', email: '' }
-  }
-  return {
-    id: auth.id,
-    name: auth.get('name') || auth.email() || auth.id,
-    email: auth.email() || '',
-  }
-}
-
-function audit(e, action, record, detail) {
-  try {
-    const actor = actorFrom(e)
-    const collection = record.collection().name
-    let tenantId = ''
-    try {
-      tenantId = record.getString('tenant') || ''
-    } catch (_) {
-      tenantId = ''
-    }
-    if (!tenantId && e.auth && e.auth.id) {
-      try {
-        tenantId = e.auth.getString('tenant') || ''
-      } catch (_) {}
-    }
-    if (!tenantId) return // sem tenant não há isolamento — não grava
-
-    const col = $app.findCollectionByNameOrId('audit_log')
-    const log = new Record(col)
-    log.set('tenant', tenantId)
-    log.set('action', action)
-    log.set('entity', collection)
-    log.set('record_id', record.getString('id') || '')
-    log.set('user_id', actor.id)
-    log.set('user_name', actor.name)
-    log.set('user_email', actor.email)
-    log.set('detail', detail || {})
-    $app.save(log)
-  } catch (err) {
-    // auditoria nunca deve derrubar a operação principal
-    console.log('audit_log falhou: ' + err)
-  }
-}
-
-/** Resumo legível do registro para o campo detail. */
-function summary(record) {
-  const keys = ['name', 'title', 'description', 'cpf_cnpj', 'email', 'phone', 'amount']
-  const out = {}
-  for (const k of keys) {
-    try {
-      const v = record.get(k)
-      if (v !== undefined && v !== null && v !== '') out[k] = v
-    } catch (_) {}
-  }
-  return out
-}
-
 for (const entity of AUDIT_ENTITIES) {
   onRecordCreateRequest((e) => {
-    const actor = actorFrom(e)
+    const auth = e.auth
+    const actorId = auth && auth.id ? auth.id : ''
+    const actorName = auth ? auth.get('name') || auth.email() || actorId : 'sistema'
+
     e.next()
+
     try {
-      e.record.set('created_by', actor.id)
-      e.record.set('created_by_name', actor.name)
-      e.record.set('created_by_email', actor.email)
-      e.record.set('updated_by', actor.id)
-      e.record.set('updated_by_name', actor.name)
+      e.record.set('created_by', actorId)
+      e.record.set('updated_by', actorId)
       $app.save(e.record)
     } catch (err) {
       console.log('trail create falhou: ' + err)
     }
-    audit(e, 'create', e.record, summary(e.record))
+
+    // auditoria: nunca derruba a operação principal
+    try {
+      let tenantId = ''
+      try {
+        tenantId = e.record.getString('tenant') || ''
+      } catch (_) {}
+      if (!tenantId && actorId) {
+        try {
+          tenantId = auth.getString('tenant') || ''
+        } catch (_) {}
+      }
+      if (tenantId) {
+        const summary = {}
+        const keys = ['name', 'title', 'description', 'cpf_cnpj', 'email', 'phone', 'amount']
+        for (const k of keys) {
+          try {
+            const v = e.record.get(k)
+            if (v !== undefined && v !== null && v !== '') summary[k] = v
+          } catch (_) {}
+        }
+        const col = $app.findCollectionByNameOrId('audit_log')
+        const log = new Record(col)
+        log.set('tenant', tenantId)
+        log.set('action', 'create')
+        log.set('entity', e.record.collection().name)
+        log.set('record_id', e.record.getString('id') || '')
+        try {
+          log.set('record_label', e.record.getString('name') || '')
+        } catch (_) {
+          log.set('record_label', '')
+        }
+        log.set('user_id', actorId)
+        log.set('user_name', actorName)
+        log.set('details', summary)
+        $app.save(log)
+      }
+    } catch (err) {
+      console.log('audit_log create falhou: ' + err)
+    }
   }, entity)
 
   onRecordUpdateRequest((e) => {
-    const actor = actorFrom(e)
+    const auth = e.auth
+    const actorId = auth && auth.id ? auth.id : ''
+    const actorName = auth ? auth.get('name') || auth.email() || actorId : 'sistema'
+
     e.next()
+
     try {
-      e.record.set('updated_by', actor.id)
-      e.record.set('updated_by_name', actor.name)
-      e.record.set('updated_by_email', actor.email)
+      e.record.set('updated_by', actorId)
       $app.save(e.record)
     } catch (err) {
       console.log('trail update falhou: ' + err)
     }
-    audit(e, 'update', e.record, summary(e.record))
+
+    try {
+      let tenantId = ''
+      try {
+        tenantId = e.record.getString('tenant') || ''
+      } catch (_) {}
+      if (!tenantId && actorId) {
+        try {
+          tenantId = auth.getString('tenant') || ''
+        } catch (_) {}
+      }
+      if (tenantId) {
+        const summary = {}
+        const keys = ['name', 'title', 'description', 'cpf_cnpj', 'email', 'phone', 'amount']
+        for (const k of keys) {
+          try {
+            const v = e.record.get(k)
+            if (v !== undefined && v !== null && v !== '') summary[k] = v
+          } catch (_) {}
+        }
+        const col = $app.findCollectionByNameOrId('audit_log')
+        const log = new Record(col)
+        log.set('tenant', tenantId)
+        log.set('action', 'update')
+        log.set('entity', e.record.collection().name)
+        log.set('record_id', e.record.getString('id') || '')
+        try {
+          log.set('record_label', e.record.getString('name') || '')
+        } catch (_) {
+          log.set('record_label', '')
+        }
+        log.set('user_id', actorId)
+        log.set('user_name', actorName)
+        log.set('details', summary)
+        $app.save(log)
+      }
+    } catch (err) {
+      console.log('audit_log update falhou: ' + err)
+    }
   }, entity)
 
   onRecordDeleteRequest((e) => {
     const collection = e.record.collection().name
-    const actor = actorFrom(e)
 
     if (collection === 'contacts') {
-      // SOFT DELETE: o request de delete vira um update lógico — a linha
-      // permanece no banco com quem/quando excluíram; nada é removido.
-      e.record.set('deleted', true)
-      e.record.set('deleted_at', new Date().toISOString())
-      e.record.set('deleted_by', actor.id)
-      e.record.set('deleted_by_name', actor.name)
-      e.record.set('deleted_by_email', actor.email)
-      e.record.set('updated_by', actor.id)
-      e.record.set('updated_by_name', actor.name)
-      $app.save(e.record)
-      audit(e, 'delete', e.record, { ...summary(e.record), _soft: true })
-      return e.json(200, { ok: true, softDeleted: e.record.id })
+      // DELETE direto em contacts é recusado: a exclusão é SEMPRE lógica e
+      // passa pela rota /backend/v1/contacts/delete (senha obrigatória).
+      throw new BadRequestError(
+        'Exclusão direta não permitida: use a exclusão lógica com confirmação de senha.',
+      )
     }
 
     e.next()
-    audit(e, 'delete', e.record, summary(e.record))
+
+    const auth = e.auth
+    const actorId = auth && auth.id ? auth.id : ''
+    const actorName = auth ? auth.get('name') || auth.email() || actorId : 'sistema'
+    try {
+      let tenantId = ''
+      try {
+        tenantId = e.record.getString('tenant') || ''
+      } catch (_) {}
+      if (!tenantId && actorId) {
+        try {
+          tenantId = auth.getString('tenant') || ''
+        } catch (_) {}
+      }
+      if (tenantId) {
+        const summary = {}
+        const keys = ['name', 'title', 'description', 'cpf_cnpj', 'email', 'phone', 'amount']
+        for (const k of keys) {
+          try {
+            const v = e.record.get(k)
+            if (v !== undefined && v !== null && v !== '') summary[k] = v
+          } catch (_) {}
+        }
+        const col = $app.findCollectionByNameOrId('audit_log')
+        const log = new Record(col)
+        log.set('tenant', tenantId)
+        log.set('action', 'delete')
+        log.set('entity', collection)
+        log.set('record_id', e.record.getString('id') || '')
+        try {
+          log.set('record_label', e.record.getString('name') || '')
+        } catch (_) {
+          log.set('record_label', '')
+        }
+        log.set('user_id', actorId)
+        log.set('user_name', actorName)
+        log.set('details', summary)
+        $app.save(log)
+      }
+    } catch (err) {
+      console.log('audit_log delete falhou: ' + err)
+    }
   }, entity)
 }
 
-/** Confirmação por senha + purge físico, restrito ao administrador do tenant. */
+/** Confirmação por senha + soft delete (exclusão lógica) do contato. */
+routerAdd('POST', '/backend/v1/contacts/delete', (e) => {
+  const auth = e.auth
+  if (!auth || !auth.id) {
+    throw new UnauthorizedError('Faça login para excluir registros.')
+  }
+  const body = e.requestInfo().body || {}
+  const password = body.password || ''
+  const contactId = (body.contactId || '').trim()
+
+  // 1) senha correta do próprio usuário autenticado (validada no backend)
+  if (!password || !auth.validatePassword(password)) {
+    throw new BadRequestError('Senha incorreta', {
+      password: new ValidationError('validation_invalid', 'Senha incorreta.'),
+    })
+  }
+
+  // 2) o contato precisa existir, ser do tenant do usuário e estar ativo
+  let contact
+  try {
+    contact = $app.findRecordById('contacts', contactId)
+  } catch (_) {
+    throw new NotFoundError('Contato não encontrado.')
+  }
+  const tenantId = contact.getString('tenant') || ''
+  if (!tenantId || tenantId !== (auth.getString('tenant') || '')) {
+    throw new ForbiddenError('Registro de outro tenant.')
+  }
+  if (contact.getBool('deleted')) {
+    throw new BadRequestError('Registro já excluído', {
+      contactId: new ValidationError('validation_already_deleted', 'Este contato já foi excluído.'),
+    })
+  }
+
+  contact.set('deleted', true)
+  contact.set('deleted_at', new Date().toISOString())
+  contact.set('deleted_by', auth.id)
+  contact.set('updated_by', auth.id)
+  $app.save(contact)
+
+  try {
+    const col = $app.findCollectionByNameOrId('audit_log')
+    const log = new Record(col)
+    log.set('tenant', tenantId)
+    log.set('action', 'delete')
+    log.set('entity', 'contacts')
+    log.set('record_id', contactId)
+    log.set('record_label', contact.getString('name') || '')
+    log.set('user_id', auth.id)
+    log.set('user_name', auth.get('name') || auth.email() || '')
+    log.set('details', { soft: true })
+    $app.save(log)
+  } catch (err) {
+    console.log('audit_log softdelete falhou: ' + err)
+  }
+
+  return e.json(200, { ok: true, softDeleted: contactId })
+})
+
+/** Limpeza definitiva (purge físico), restrita a administrador com senha. */
 routerAdd('POST', '/backend/v1/contacts/purge', (e) => {
   const auth = e.auth
   if (!auth || !auth.id) {
@@ -137,25 +257,23 @@ routerAdd('POST', '/backend/v1/contacts/purge', (e) => {
   const password = body.password || ''
   const contactId = (body.contactId || '').trim()
 
-  // 1) senha correta do próprio usuário autenticado
+  // 1) senha correta do próprio administrador autenticado
   if (!password || !auth.validatePassword(password)) {
     throw new BadRequestError('Senha incorreta', {
       password: new ValidationError('validation_invalid', 'Senha incorreta.'),
     })
   }
 
-  // 2) papel de administrador dentro do tenant (via coleção roles)
+  // 2) papel de administrador dentro do tenant (role.can_manage_modules ou
+  //    criador/dono do tenant)
   let isAdmin = false
   try {
     const roleId = auth.getString('role') || ''
     if (roleId) {
       const role = $app.findRecordById('roles', roleId)
-      isAdmin = role.getBool('can_manage_modules')
+      if (role.getBool('can_manage_modules')) isAdmin = true
     }
-  } catch (_) {
-    isAdmin = false
-  }
-  // fallback: o criador do tenant (dono da conta) também pode
+  } catch (_) {}
   if (!isAdmin) {
     try {
       const tenant = $app.findRecordById('tenants', auth.getString('tenant') || '')
@@ -183,18 +301,20 @@ routerAdd('POST', '/backend/v1/contacts/purge', (e) => {
   }
 
   const name = contact.getString('name') || contactId
+  const purgeTenantId = contact.getString('tenant') || ''
   $app.delete(contact)
+
   try {
     const col = $app.findCollectionByNameOrId('audit_log')
     const log = new Record(col)
-    log.set('tenant', contact.getString('tenant') || '')
+    log.set('tenant', purgeTenantId)
     log.set('action', 'purge')
     log.set('entity', 'contacts')
     log.set('record_id', contactId)
+    log.set('record_label', name)
     log.set('user_id', auth.id)
-    log.set('user_name', auth.get('name') || auth.email())
-    log.set('user_email', auth.email() || '')
-    log.set('detail', { name: name, purged: true })
+    log.set('user_name', auth.get('name') || auth.email() || '')
+    log.set('details', { name: name, purged: true })
     $app.save(log)
   } catch (_) {}
 
