@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Building2, AlertCircle, KeyRound } from 'lucide-react'
 import { PasswordInput } from '@/components/PasswordInput'
 import pb from '@/lib/pocketbase/client'
+import { apiRequest } from '@/lib/api/client'
 import { getBackendProvider, getSupabaseClient } from '@/lib/data'
 import { extractFieldErrors } from '@/lib/pocketbase/errors'
 
@@ -58,7 +59,13 @@ export default function ResetPassword() {
 
     setLoading(true)
     try {
-      if (getBackendProvider() === 'supabase') {
+      if (getBackendProvider() === 'api') {
+        await apiRequest('/api/auth/reset-password', {
+          method: 'POST',
+          body: { token, password },
+          auth: false,
+        })
+      } else if (getBackendProvider() === 'supabase') {
         // No Supabase o link de recovery já autentica o usuário; troca a senha da sessão.
         const { error } = await getSupabaseClient().auth.updateUser({ password })
         if (error) throw error

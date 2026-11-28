@@ -7,6 +7,7 @@ import {
   signUpWithTenant as supabaseSignUpWithTenant,
 } from '@/lib/data/supabase-auth'
 import type { UserProfile } from '@/lib/data/types'
+import { apiRequest, onUnauthorized, tokenStore } from '@/lib/api/client'
 
 // No PocketBase o usuário é o AuthModel; no Supabase é o perfil de public.users
 // mapeado para a mesma forma (id, email, name, tenant, role).
@@ -48,6 +49,24 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       }
     }
 
+    if (provider === 'api') {
+      // Backend próprio: JWT no localStorage; /api/auth/me devolve perfil + permissões.
+      let alive = true
+      if (tokenStore.get()) {
+        apiRequest<AuthUser>('/api/auth/me')
+          .then((u) => alive && setUser(u))
+          .catch(() => alive && setUser(null))
+          .finally(() => alive && setLoading(false))
+      } else {
+        setLoading(false)
+      }
+      const off = onUnauthorized(() => setUser(null))
+      return () => {
+        alive = false
+        off()
+      }
+    }
+
     // Supabase: sessão persistida pelo SDK; o perfil vem de public.users.
     const client = getSupabaseClient()
     let active = true
@@ -76,6 +95,16 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const signIn = async (email: string, pass: string) => {
     try {
+      if (provider === 'api') {
+        const res = await apiRequest<{ token: string; user: AuthUser }>('/api/auth/login', {
+          method: 'POST',
+          body: { email, password: pass },
+          auth: false,
+        })
+        tokenStore.set(res.token)
+        setUser(res.user)
+        return { error: null }
+      }
       if (provider === 'supabase') {
         const client = getSupabaseClient()
         const { error } = await client.auth.signInWithPassword({ email, password: pass })
@@ -90,6 +119,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const signInWithOAuth = async (providerName: string) => {
     try {
+      if (provider === 'api') {
+        return { error: new Error('Login social não está disponível neste backend.') }
+      }
       if (provider === 'supabase') {
         const client = getSupabaseClient()
         const { error } = await client.auth.signInWithOAuth({
@@ -107,6 +139,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const signUpWithTenant = async (data: any) => {
     try {
+      if (provider === 'api') {
+        await apiRequest('/api/auth/register', { method: 'POST', body: data, auth: false })
+        return await signIn(data.email, data.password)
+      }
       if (provider === 'supabase') {
         const client = getSupabaseClient()
         const result = await supabaseSignUpWithTenant(client, data)
@@ -126,6 +162,14 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const requestPasswordReset = async (email: string) => {
     try {
+      if (provider === 'api') {
+        await apiRequest('/api/auth/forgot-password', {
+          method: 'POST',
+          body: { email },
+          auth: false,
+        })
+        return { error: null }
+      }
       if (provider === 'supabase') {
         const client = getSupabaseClient()
         const { error } = await client.auth.resetPasswordForEmail(email, {
@@ -141,6 +185,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   }
 
   const signOut = () => {
+    if (provider === 'api') {
+      tokenStore.clear()
+      setUser(null)
+      return
+    }
     if (provider === 'supabase') {
       void getSupabaseClient().auth.signOut()
       setUser(null)

@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Building2, AlertCircle, CheckCircle2 } from 'lucide-react'
 import { PasswordInput } from '@/components/PasswordInput'
+import { getBackendProvider } from '@/lib/data'
 import { startOAuth2, useOAuth2Redirect, hasOAuth2Callback } from '@/hooks/use-oauth2-redirect'
 
 const OAUTH_REDIRECT_URL = window.location.origin + '/login'
@@ -43,6 +44,10 @@ export default function Login() {
 
   const handleSocial = (provider: 'google' | 'facebook') => {
     setErrorMsg('')
+    if (getBackendProvider() === 'api') {
+      setErrorMsg('Login social não está disponível neste backend.')
+      return
+    }
     setSocialLoading(provider)
     try {
       // Sem popup: navega o próprio navegador até a página de autorização.
