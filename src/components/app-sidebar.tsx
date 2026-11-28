@@ -4,6 +4,8 @@ import { ChevronDown, Settings, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/hooks/use-auth'
 import { createElement } from 'react'
+import { filterNavigationByModules } from '@/hooks/use-module-navigation'
+import { useModuleSettings } from '@/lib/crm/module-settings'
 import { SIDEBAR_FOOTER, SIDEBAR_GROUPS, type SidebarGroup } from '@/lib/navigation'
 
 /**
@@ -127,6 +129,8 @@ export function AppSidebar({
     if (open && backdropRef.current) backdropRef.current.focus()
   }, [open])
 
+  const { settings: moduleSettings } = useModuleSettings()
+
   const groups = SIDEBAR_GROUPS.map((group) =>
     group.id === 'collaboration'
       ? {
@@ -136,7 +140,7 @@ export function AppSidebar({
           ),
         }
       : group,
-  )
+  ).map((group) => ({ ...group, items: filterNavigationByModules(group.items, moduleSettings) }))
 
   const content = (
     <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">

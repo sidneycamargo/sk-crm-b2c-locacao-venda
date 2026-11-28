@@ -20,12 +20,15 @@ interface Permissions {
   canManageCashFlow: boolean
   /** Pode mover negócios entre as fases do kanban (administrador e gestor). */
   canManageDeals: boolean
+  /** Pode alterar as preferências de módulos do tenant (aba Recursos). */
+  canManageModules: boolean
 }
 
 const NO_ACCESS: Permissions = {
   canViewCashFlow: false,
   canManageCashFlow: false,
   canManageDeals: false,
+  canManageModules: false,
 }
 
 // Fallback por nome de role enquanto o Supabase não expõe os booleanos.
@@ -36,6 +39,7 @@ function permissionsFromRoleRecord(record: any): Permissions {
     canViewCashFlow: record?.can_view_cash_flow === true,
     canManageCashFlow: record?.can_manage_cash_flow === true,
     canManageDeals: record?.can_manage_deals === true,
+    canManageModules: record?.can_manage_modules === true,
   }
 }
 
@@ -62,6 +66,7 @@ export function usePermissions(): Permissions & { loading: boolean } {
         can_view_cash_flow: perms?.canViewCashFlow === true,
         can_manage_cash_flow: perms?.canManageCashFlow === true,
         can_manage_deals: perms?.canManageDeals === true,
+        can_manage_modules: perms?.canManageModules === true,
       })
       setLoading(false)
       return () => {

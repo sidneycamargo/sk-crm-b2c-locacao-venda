@@ -25,6 +25,8 @@ import { useAuth } from '@/hooks/use-auth'
 import { useAppearance } from '@/hooks/use-appearance'
 import { usePermissions } from '@/hooks/use-permissions'
 import { useOverflowCount } from '@/hooks/use-overflow-count'
+import { filterNavigationByModules } from '@/hooks/use-module-navigation'
+import { useModuleSettings } from '@/lib/crm/module-settings'
 import { TopbarMoreDropdown, triggerClass } from '@/components/topbar-more-menu'
 import {
   COMING_SOON_ROUTE,
@@ -77,20 +79,26 @@ export function Topbar({ onToggleSidebar }: { onToggleSidebar: () => void }) {
 
   const section = resolveActiveSection(location.pathname)
   const menu = TOPBAR_MENUS[section] ?? []
+  const { settings: moduleSettings } = useModuleSettings()
 
   // Sub-itens que exigem permissão (ex.: Fluxo de Caixa) são filtrados aqui:
-  // vendedor/instalador não os veem no menu.
+  // vendedor/instalador não os veem no menu. Itens de módulos desligados
+  // (ex.: E-mail, Calendário) também são escondidos, por tenant.
   const visibleMenu = menu
     .filter((item) => item.label !== 'Fluxo de Caixa' || canViewCashFlow)
     .map((item) =>
       item.children
         ? {
             ...item,
-            children: item.children.filter(
-              (child) => child.label !== 'Fluxo de Caixa' || canViewCashFlow,
+            children: filterNavigationByModules(
+              item.children.filter((child) => child.label !== 'Fluxo de Caixa' || canViewCashFlow),
+              moduleSettings,
             ),
           }
         : item,
+    )
+    .map((item) =>
+      item.children ? item : (filterNavigationByModules([item], moduleSettings)[0] ?? item),
     )
     .filter((item) => item.children?.length !== 0 || !item.children)
 

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-28T20:42:47.144Z",
+  "generatedAt": "2026-11-28T20:49:43.042Z",
   "collections": [
     {
       "name": "users",
@@ -162,6 +162,12 @@
         },
         {
           "name": "can_manage_deals",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "can_manage_modules",
           "type": "bool",
           "required": false,
           "system": false
@@ -713,6 +719,77 @@
         }
       ],
       "indexes": ["CREATE INDEX idx_deals_tenant ON deals (tenant)"]
+    },
+    {
+      "name": "module_settings",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && tenant = @request.auth.tenant",
+        "view": "@request.auth.id != '' && tenant = @request.auth.tenant",
+        "create": "@request.auth.id != '' && tenant = @request.auth.tenant && @request.auth.role.can_manage_modules = true",
+        "update": "@request.auth.id != '' && tenant = @request.auth.tenant && @request.auth.role.can_manage_modules = true",
+        "delete": "@request.auth.id != '' && tenant = @request.auth.tenant && @request.auth.role.can_manage_modules = true"
+      },
+      "fields": [
+        {
+          "name": "tenant",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "tenants"
+        },
+        {
+          "name": "whatsapp_service",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ai_service",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "zerlio_channels",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "email_module",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "connected_calendar",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "voice_calls",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE UNIQUE INDEX idx_module_settings_tenant ON module_settings (tenant)"]
     }
   ]
 }
