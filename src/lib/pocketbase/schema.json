@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-11-28T19:33:19.344Z",
+  "generatedAt": "2026-11-28T19:50:36.896Z",
   "collections": [
     {
       "name": "users",
       "type": "auth",
       "apiRules": {
-        "list": "id = @request.auth.id",
-        "view": "id = @request.auth.id",
+        "list": "id = @request.auth.id || (@request.auth.id != '' && @request.auth.tenant != '' && tenant = @request.auth.tenant)",
+        "view": "id = @request.auth.id || (@request.auth.id != '' && @request.auth.tenant != '' && tenant = @request.auth.tenant)",
         "create": "",
         "update": "id = @request.auth.id",
         "delete": "id = @request.auth.id"
@@ -428,6 +428,92 @@
         }
       ],
       "indexes": ["CREATE UNIQUE INDEX idx_appearance_user ON appearance_settings (user)"]
+    },
+    {
+      "name": "tasks",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && tenant = @request.auth.tenant",
+        "view": "@request.auth.id != '' && tenant = @request.auth.tenant",
+        "create": "@request.auth.id != '' && tenant = @request.auth.tenant",
+        "update": "@request.auth.id != '' && tenant = @request.auth.tenant",
+        "delete": "@request.auth.id != '' && tenant = @request.auth.tenant"
+      },
+      "fields": [
+        {
+          "name": "tenant",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "tenants"
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "due_date",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["em_andamento", "concluida"]
+        },
+        {
+          "name": "created_by",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "responsible",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "project",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "tags",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_tasks_tenant_status ON tasks (tenant, status)"]
     }
   ]
 }

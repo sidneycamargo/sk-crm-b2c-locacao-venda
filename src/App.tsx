@@ -17,6 +17,7 @@ import ContactForm from '@/pages/ContactForm'
 import CRM from '@/pages/CRM'
 import Chat from '@/pages/Chat'
 import CashFlow from '@/pages/CashFlow'
+import Tasks from '@/pages/Tasks'
 import Settings from '@/pages/Settings'
 
 function ErrorBoundary({ children }: { children: ReactNode }) {
@@ -155,6 +156,14 @@ function RoutesInner() {
             <CashFlowRouteGuard>
               <CashFlow />
             </CashFlowRouteGuard>
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/tarefas"
+        element={
+          <RequireAuth>
+            <Tasks />
           </RequireAuth>
         }
       />

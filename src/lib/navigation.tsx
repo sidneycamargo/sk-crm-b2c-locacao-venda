@@ -62,7 +62,7 @@ export const SIDEBAR_GROUPS: SidebarGroup[] = [
       { label: 'Drive', icon: FolderKanban },
       { label: 'E-mail', icon: Mail },
       { label: 'Projetos', icon: ListChecks },
-      { label: 'Tarefas', icon: CreditCard },
+      { label: 'Tarefas', to: '/tarefas', icon: CreditCard },
     ],
   },
   {
@@ -159,6 +159,7 @@ export const TOPBAR_MENUS: Record<SectionId, TopbarItem[]> = {
       to: COMING_SOON_ROUTE,
       children: [
         { label: 'Fluxo de Caixa', to: '/fluxo-de-caixa' },
+        { label: 'Tarefas', to: '/tarefas' },
         { label: 'Relatórios', to: COMING_SOON_ROUTE },
       ],
     },
