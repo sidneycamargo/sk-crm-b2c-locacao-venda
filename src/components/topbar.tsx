@@ -104,106 +104,115 @@ export function Topbar({ onToggleSidebar }: { onToggleSidebar: () => void }) {
   )
 
   return (
-    <header className="fixed inset-x-0 top-0 z-50 h-14 flex items-center gap-2 bg-sidebar px-3 text-sidebar-foreground shadow-md">
+    <header className="fixed inset-x-0 top-0 z-50 h-14 flex items-stretch bg-sidebar pl-3 lg:pl-0 text-sidebar-foreground shadow-md">
       <Button
         variant="ghost"
         size="icon"
-        className="lg:hidden text-sidebar-foreground hover:bg-sidebar-accent"
+        className="lg:hidden self-center text-sidebar-foreground hover:bg-sidebar-accent"
         onClick={onToggleSidebar}
         aria-label="Abrir menu lateral"
       >
         <Menu className="h-5 w-5" />
       </Button>
 
+      {/* Logo na mesma coluna (240px) da sidebar, na mesma altura da barra */}
       <Link
         to="/"
-        className="hidden sm:flex items-center gap-2 font-bold shrink-0 px-1 text-sidebar-foreground"
+        className="hidden sm:flex items-center gap-2 font-bold shrink-0 lg:w-60 px-4 lg:border-r lg:border-sidebar-border text-sidebar-foreground"
         aria-label="Início — B2C CRM"
       >
         <span className="text-base tracking-tight">B2C CRM</span>
       </Link>
 
-      {/* Menu da seção ativa (muda conforme a sidebar) */}
-      <nav aria-label="Menu da seção" className="flex-1 min-w-0 overflow-x-auto custom-scrollbar">
-        <div className="flex items-center gap-1">
-          {visibleMenu.map((item) => {
-            const active = activeItem?.to === item.to
-            // Todo item abre dropdown com seus sub-itens (navegáveis).
-            return <SectionMenuDropdown key={item.label} item={item} active={active} />
-          })}
-        </div>
-      </nav>
-
-      <div className="relative hidden xl:block w-44 shrink-0">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-sidebar-foreground/60" />
-        <Input
-          type="search"
-          placeholder="pesquisa"
-          aria-label="Pesquisa global"
-          className="pl-9 h-9 bg-sidebar-accent border-sidebar-border text-sidebar-foreground placeholder:text-sidebar-foreground/50"
-        />
-      </div>
-
-      <Button
-        variant="ghost"
-        size="icon"
-        onClick={toggleTheme}
-        aria-label={settings.theme === 'dark' ? 'Ativar tema claro' : 'Ativar tema escuro'}
-        className="text-sidebar-foreground hover:bg-sidebar-accent shrink-0"
-      >
-        {settings.theme === 'dark' ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
-      </Button>
-
-      <Button
-        variant="ghost"
-        size="icon"
-        aria-label="Notificações"
-        className="relative hidden sm:inline-flex text-sidebar-foreground hover:bg-sidebar-accent shrink-0"
-      >
-        <Bell className="h-5 w-5" />
-        <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-chart-2" />
-      </Button>
-
-      <Button
-        variant="ghost"
-        size="icon"
-        aria-label="Ajuda"
-        className="hidden sm:inline-flex text-sidebar-foreground hover:bg-sidebar-accent shrink-0"
-      >
-        <HelpCircle className="h-5 w-5" />
-      </Button>
-
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <button
-            type="button"
-            aria-label="Menu do usuário"
-            className="flex items-center gap-1 rounded-full p-0.5 hover:ring-2 hover:ring-sidebar-ring transition outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+      {/* Área de conteúdo: mesma largura/margem do <main> para alinhar com as telas */}
+      <div className="flex-1 min-w-0 h-full">
+        <div className="mx-auto flex h-full w-full max-w-7xl items-center gap-2 px-4 sm:px-6">
+          {/* Menu da seção ativa (muda conforme a sidebar) */}
+          <nav
+            aria-label="Menu da seção"
+            className="flex-1 min-w-0 overflow-x-auto custom-scrollbar"
           >
-            <Avatar className="h-8 w-8">
-              <AvatarImage
-                src={`https://img.usecurling.com/ppl/thumbnail?seed=${user?.id ?? 'u'}`}
-                alt=""
-              />
-              <AvatarFallback>{initials}</AvatarFallback>
-            </Avatar>
-            <ChevronDown className="h-4 w-4 text-sidebar-foreground/70" />
-          </button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-48">
-          <DropdownMenuLabel className="truncate text-xs text-muted-foreground">
-            {displayName}
-          </DropdownMenuLabel>
-          <DropdownMenuItem asChild>
-            <Link to="/configuracoes">
-              <Settings className="h-4 w-4" /> Configurações
-            </Link>
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => signOut()}>
-            <LogOut className="h-4 w-4" /> Sair
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+            <div className="flex items-center gap-1">
+              {visibleMenu.map((item) => {
+                const active = activeItem?.to === item.to
+                // Todo item abre dropdown com seus sub-itens (navegáveis).
+                return <SectionMenuDropdown key={item.label} item={item} active={active} />
+              })}
+            </div>
+          </nav>
+
+          <div className="relative hidden xl:block w-44 shrink-0">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-sidebar-foreground/60" />
+            <Input
+              type="search"
+              placeholder="pesquisa"
+              aria-label="Pesquisa global"
+              className="pl-9 h-9 bg-sidebar-accent border-sidebar-border text-sidebar-foreground placeholder:text-sidebar-foreground/50"
+            />
+          </div>
+
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={toggleTheme}
+            aria-label={settings.theme === 'dark' ? 'Ativar tema claro' : 'Ativar tema escuro'}
+            className="text-sidebar-foreground hover:bg-sidebar-accent shrink-0"
+          >
+            {settings.theme === 'dark' ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+          </Button>
+
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Notificações"
+            className="relative hidden sm:inline-flex text-sidebar-foreground hover:bg-sidebar-accent shrink-0"
+          >
+            <Bell className="h-5 w-5" />
+            <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-chart-2" />
+          </Button>
+
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Ajuda"
+            className="hidden sm:inline-flex text-sidebar-foreground hover:bg-sidebar-accent shrink-0"
+          >
+            <HelpCircle className="h-5 w-5" />
+          </Button>
+
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                aria-label="Menu do usuário"
+                className="flex items-center gap-1 rounded-full p-0.5 hover:ring-2 hover:ring-sidebar-ring transition outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+              >
+                <Avatar className="h-8 w-8">
+                  <AvatarImage
+                    src={`https://img.usecurling.com/ppl/thumbnail?seed=${user?.id ?? 'u'}`}
+                    alt=""
+                  />
+                  <AvatarFallback>{initials}</AvatarFallback>
+                </Avatar>
+                <ChevronDown className="h-4 w-4 text-sidebar-foreground/70" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-48">
+              <DropdownMenuLabel className="truncate text-xs text-muted-foreground">
+                {displayName}
+              </DropdownMenuLabel>
+              <DropdownMenuItem asChild>
+                <Link to="/configuracoes">
+                  <Settings className="h-4 w-4" /> Configurações
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => signOut()}>
+                <LogOut className="h-4 w-4" /> Sair
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </div>
     </header>
   )
 }
