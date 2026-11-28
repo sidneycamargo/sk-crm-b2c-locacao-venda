@@ -234,9 +234,10 @@ export default function CRM() {
                 <DropdownMenuItem disabled>Pipeline padrão</DropdownMenuItem>
               )}
               <DropdownMenuSeparator />
+              {/* Neutro em repouso; azul apenas no hover/foco (interação). */}
               <DropdownMenuItem
                 onSelect={() => setSearchParams({ pipelines: '1' })}
-                className="border border-primary/60 bg-primary/10 font-medium text-primary focus:bg-primary/20 focus:text-primary"
+                className="cursor-pointer focus:bg-primary/20 focus:text-primary data-[highlighted]:bg-primary/20 data-[highlighted]:text-primary"
               >
                 Pipelines e túneis de vendas
               </DropdownMenuItem>
