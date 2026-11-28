@@ -5,8 +5,6 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { ArrowLeft, Loader2, Mail, MapPin, Phone, Save, ShoppingBag, UserRound } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useToast } from '@/hooks/use-toast'
 import { useAuth } from '@/hooks/use-auth'
@@ -33,6 +31,7 @@ import {
   PhonesFields,
   VendasFields,
 } from './contato/form-sections'
+import { FormSection } from './contato/form-fields'
 
 type TabKey = 'cliente' | 'endereco' | 'vendas' | 'telefones' | 'emails'
 
@@ -46,8 +45,6 @@ const TABS: { key: TabKey; label: string; icon: typeof UserRound }[] = [
 
 const INITIAL_PHONES: PhoneEntry[] = [{ value: '', label: 'Pessoal' }]
 const INITIAL_EMAILS: EmailEntry[] = [{ value: '', label: 'Pessoal' }]
-
-const schema = contactFormSchema as unknown as z.ZodType<ContactFormSchema>
 
 export default function ContactForm() {
   const navigate = useNavigate()
@@ -66,15 +63,15 @@ export default function ContactForm() {
     setValue,
     watch,
     formState: { errors },
-  } = useForm<ContactFormSchema>({
-    resolver: zodResolver(schema),
+  } = useForm({
+    resolver: zodResolver(contactFormSchema),
     defaultValues: EMPTY_CONTACT_FORM,
     mode: 'onSubmit',
   })
 
   const values = watch() as ContactFormValues
-  const set = <K extends keyof ContactFormValues>(key: K, v: ContactFormValues[K]) =>
-    setValue(key, v, { shouldValidate: false })
+  const set = (key: keyof ContactFormValues, v: string | VendasEntry[]) =>
+    setValue(key, v as never, { shouldValidate: false })
 
   const onInvalid = (formErrors: typeof errors) => {
     const collected: Record<string, string> = {}
@@ -93,7 +90,7 @@ export default function ContactForm() {
     })
   }
 
-  const onSubmit = async (form: ContactFormSchema) => {
+  const onSubmit = async (form) => {
     // Validações das listas dinâmicas (telefones, e-mails, vendas)
     const listErrs: Record<string, string> = {}
     phones.forEach((p, i) => {
@@ -136,7 +133,6 @@ export default function ContactForm() {
       phone: form.whatsapp.replace(/\D/g, '') || filledPhones[0]?.value.replace(/\D/g, '') || '',
       type: form.organizacao,
       source: form.origemLead,
-      status: 'Ativo',
       cpf_cnpj: form.cpfCnpj.replace(/\D/g, ''),
       document_type: form.tipoDocumento,
       document_number: form.documento.trim(),
@@ -155,14 +151,12 @@ export default function ContactForm() {
       extra_phones: filledPhones.map((p) => ({ value: p.value, label: p.label })),
       extra_emails: filledEmails.map((em) => ({ value: em.value.trim(), label: em.label })),
       vendas: (form.vendas ?? []).map((v) => ({ origem: v.origem, valor: v.valor })),
+      tenant: String(user?.tenant ?? ''),
     }
 
     setSaving(true)
     try {
-      const created = await provider.createContact({
-        ...payload,
-        tenant: String(user?.tenant ?? ''),
-      })
+      const created = await provider.createContact(payload)
       toast({
         title: 'Contato salvo!',
         description: `${created.name} foi adicionado à lista de contatos.`,
@@ -231,10 +225,25 @@ export default function ContactForm() {
             </TabsList>
 
             <TabsContent value="cliente" className="mt-0 space-y-4">
-              <ClienteFields {...sectionProps} />
+              <FormSection
+                title="Dados do cliente"
+                description="Informações pessoais, contato e documentos"
+                icon={UserRound}
+              >
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
+                  <ClienteFields {...sectionProps} />
+                  <DocumentoFields {...sectionProps} />
+                </div>
+              </FormSection>
             </TabsContent>
             <TabsContent value="endereco" className="mt-0 space-y-4">
-              <EnderecoFields {...sectionProps} />
+              <FormSection
+                title="Endereço"
+                description="Endereço residencial ou comercial"
+                icon={MapPin}
+              >
+                <EnderecoFields {...sectionProps} />
+              </FormSection>
             </TabsContent>
             <TabsContent value="vendas" className="mt-0 space-y-4">
               <VendasFields {...sectionProps} />

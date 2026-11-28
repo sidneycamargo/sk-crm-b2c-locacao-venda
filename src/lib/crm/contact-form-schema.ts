@@ -87,7 +87,7 @@ export interface ContactFormValues {
   estadoCivil: string
   nacionalidade: string
   profissao: string
-  tipoDocumento: string
+  tipoDocumento: (typeof TIPO_DOCUMENTO_OPTIONS)[number]
   documento: string
   whatsapp: string
   email: string
@@ -133,61 +133,14 @@ export const EMPTY_CONTACT_FORM: ContactFormValues = {
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-const emailList = z
-  .array(
-    z.object({
-      value: z
-        .string()
-        .trim()
-        .refine((v) => v === '' || EMAIL_RE.test(v), { message: 'E-mail inválido.' }),
-      label: z.string(),
+const vendasList = z.array(
+  z.object({
+    origem: z.string().min(1, 'Informe a origem da venda.'),
+    valor: z.string().refine((v) => v.trim() !== '' && !Number.isNaN(Number(v.replace(',', '.'))), {
+      message: 'Informe um valor numérico válido.',
     }),
-  )
-  .refine((list) => list.some((e) => e.value.trim() !== ''), {
-    message: 'Adicione ao menos um e-mail.',
-  })
-  .refine(
-    (list) =>
-      new Set(list.map((e) => e.value.trim().toLowerCase())).size ===
-      list.filter((e) => e.value.trim()).length,
-    {
-      message: 'Há e-mails repetidos na lista.',
-    },
-  )
-
-const phoneList = z
-  .array(
-    z.object({
-      value: z
-        .string()
-        .refine((v) => v.replace(/\D/g, '').length >= 10, {
-          message: 'Informe DDD + número (10 ou 11 dígitos).',
-        }),
-      label: z.string(),
-    }),
-  )
-  .refine(
-    (list) =>
-      new Set(list.map((p) => p.value.replace(/\D/g, ''))).size ===
-      list.filter((p) => p.value.replace(/\D/g, '')).length,
-    {
-      message: 'Há telefones repetidos na lista.',
-    },
-  )
-
-const vendasList = z
-  .array(
-    z.object({
-      origem: z.string().min(1, 'Informe a origem da venda.'),
-      valor: z
-        .string()
-        .refine((v) => v.trim() !== '' && !Number.isNaN(Number(v.replace(',', '.'))), {
-          message: 'Informe um valor numérico válido.',
-        }),
-    }),
-  )
-  .optional()
-  .default([])
+  }),
+)
 
 /** Valida uma entrada individual de telefone; devolve mensagem de erro ou null. */
 export function validatePhoneEntry(entry: PhoneEntry): string | null {
@@ -232,11 +185,9 @@ export const contactFormSchema = z.object({
   profissao: z.string(),
   tipoDocumento: z.enum(TIPO_DOCUMENTO_OPTIONS),
   documento: z.string().max(40, 'Documento muito longo.'),
-  whatsapp: z
-    .string()
-    .refine((v) => v === '' || v.replace(/\D/g, '').length >= 10, {
-      message: 'Informe DDD + número.',
-    }),
+  whatsapp: z.string().refine((v) => v === '' || v.replace(/\D/g, '').length >= 10, {
+    message: 'Informe DDD + número.',
+  }),
   email: z
     .string()
     .trim()
@@ -244,11 +195,9 @@ export const contactFormSchema = z.object({
   posicaoMkt: z.string().min(1, 'Informe a posição no marketing.'),
   origemLead: z.string().min(1, 'Informe a origem do lead.'),
   organizacao: z.string().min(1, 'Informe a organização.'),
-  cep: z
-    .string()
-    .refine((v) => v === '' || v.replace(/\D/g, '').length === 8, {
-      message: 'CEP deve ter 8 dígitos.',
-    }),
+  cep: z.string().refine((v) => v === '' || v.replace(/\D/g, '').length === 8, {
+    message: 'CEP deve ter 8 dígitos.',
+  }),
   endereco: z.string().max(255, 'Endereço muito longo.'),
   numero: z.string().max(20, 'Número muito longo.'),
   complemento: z.string().max(120, 'Complemento muito longo.'),
@@ -256,8 +205,8 @@ export const contactFormSchema = z.object({
   cidade: z.string().max(120, 'Cidade muito longo.'),
   estado: z.string(),
   vendas: vendasList,
-  phones: phoneList,
-  emails: emailList,
+  // phones/emails ficam fora do schema: são listas em estado React,
+  // validadas manualmente no onSubmit (validatePhoneEntry/validateEmailEntry).
 })
 
 export type ContactFormSchema = z.infer<typeof contactFormSchema>

@@ -26,7 +26,7 @@ type ErrorMap = Record<string, string>
 interface SectionProps {
   values: ContactFormValues
   errors: ErrorMap
-  listErrors: ErrorMap
+  listErrors?: ErrorMap
   set: <K extends keyof ContactFormValues>(key: K, v: ContactFormValues[K]) => void
 }
 
@@ -104,7 +104,7 @@ export function DocumentoFields({ values, errors, set }: SectionProps) {
         name="tipoDocumento"
         value={values.tipoDocumento}
         options={TIPO_DOCUMENTO_OPTIONS}
-        onChange={(v) => set('tipoDocumento', v)}
+        onChange={(v) => set('tipoDocumento', v as ContactFormValues['tipoDocumento'])}
       />
       <TextField
         label="Número do documento"
@@ -286,7 +286,7 @@ export function VendasFields({ values, listErrors, set }: SectionProps) {
               key={i}
               index={i}
               venda={venda}
-              error={listErrors[`vendas.${i}`]}
+              error={listErrors?.[`vendas.${i}`]}
               onChange={(v) => update(i, v)}
               onRemove={() =>
                 set(
@@ -324,7 +324,12 @@ function PhonesFields({
           type="button"
           variant="outline"
           size="sm"
-          onClick={() => setPhones([...phones, { value: '', label: 'Pessoal' }])}
+          onClick={() =>
+            setPhones([
+              ...phones,
+              { value: '', label: 'Pessoal' as const satisfies PhoneEntry['label'] },
+            ])
+          }
         >
           Adicionar telefone
         </Button>
@@ -358,7 +363,7 @@ function PhonesFields({
               inputMode="tel"
               autoComplete={i === 0 ? 'tel' : 'off'}
               placeholder="(00) 00000-0000"
-              error={listErrors[`phone.${i}`]}
+              error={listErrors?.[`phone.${i}`]}
               onChange={(v) =>
                 setPhones(phones.map((pp, idx) => (idx === i ? { ...pp, value: v } : pp)))
               }
@@ -370,7 +375,11 @@ function PhonesFields({
               value={p.label}
               options={PHONE_LABELS}
               onChange={(v) =>
-                setPhones(phones.map((pp, idx) => (idx === i ? { ...pp, label: v } : pp)))
+                setPhones(
+                  phones.map((pp, idx) =>
+                    idx === i ? { ...pp, label: v as PhoneEntry['label'] } : pp,
+                  ),
+                )
               }
               className="w-full sm:w-40"
             />
@@ -403,7 +412,12 @@ function EmailsFields({
           type="button"
           variant="outline"
           size="sm"
-          onClick={() => setEmails([...emails, { value: '', label: 'Pessoal' }])}
+          onClick={() =>
+            setEmails([
+              ...emails,
+              { value: '', label: 'Pessoal' as const satisfies EmailEntry['label'] },
+            ])
+          }
         >
           Adicionar e-mail
         </Button>
@@ -437,7 +451,7 @@ function EmailsFields({
               value={em.value}
               autoComplete={i === 0 ? 'email' : 'off'}
               placeholder="nome@exemplo.com"
-              error={listErrors[`email.${i}`]}
+              error={listErrors?.[`email.${i}`]}
               onChange={(v) =>
                 setEmails(emails.map((ee, idx) => (idx === i ? { ...ee, value: v } : ee)))
               }
@@ -449,7 +463,11 @@ function EmailsFields({
               value={em.label}
               options={EMAIL_LABELS}
               onChange={(v) =>
-                setEmails(emails.map((ee, idx) => (idx === i ? { ...ee, label: v } : ee)))
+                setEmails(
+                  emails.map((ee, idx) =>
+                    idx === i ? { ...ee, label: v as EmailEntry['label'] } : ee,
+                  ),
+                )
               }
               className="w-full sm:w-40"
             />
