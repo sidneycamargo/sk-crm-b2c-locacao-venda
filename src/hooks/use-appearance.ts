@@ -62,7 +62,7 @@ export function useAppearance() {
     return () => {
       active = false
     }
-  }, [pb.authStore.record?.id])
+  }, [])
 
   /** Salva no backend (quando autenticado) e aplica imediatamente. */
   const save = useCallback(async (next: AppearanceSettings) => {
