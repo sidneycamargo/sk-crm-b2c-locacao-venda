@@ -1,5 +1,7 @@
+import { Component, type ReactNode } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
-import { useAuth } from '@/hooks/use-auth'
+import { AuthProvider, useAuth } from '@/hooks/use-auth'
+import { useAppearanceBoot } from '@/hooks/use-appearance'
 import { usePermissions } from '@/hooks/use-permissions'
 import { Layout } from '@/components/Layout'
 import Index from '@/pages/Index'
@@ -15,6 +17,44 @@ import CRM from '@/pages/CRM'
 import Chat from '@/pages/Chat'
 import CashFlow from '@/pages/CashFlow'
 import Settings from '@/pages/Settings'
+
+function ErrorBoundary({ children }: { children: ReactNode }) {
+  // Última linha de defesa: um erro de runtime nunca deve deixar tela branca.
+  return (
+    <Boundary
+      fallback={
+        <div className="flex min-h-dvh flex-col items-center justify-center gap-3 p-6 text-center">
+          <p className="text-lg font-semibold">Algo deu errado</p>
+          <p className="text-sm text-muted-foreground">
+            Ocorreu um erro inesperado. Recarregue a página para tentar novamente.
+          </p>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90"
+          >
+            Recarregar
+          </button>
+        </div>
+      }
+    >
+      {children}
+    </Boundary>
+  )
+}
+
+class Boundary extends Component<
+  { children: ReactNode; fallback: ReactNode },
+  { error: Error | null }
+> {
+  state = { error: null as Error | null }
+  static getDerivedStateFromError(error: Error) {
+    return { error }
+  }
+  render() {
+    return this.state.error ? this.props.fallback : this.props.children
+  }
+}
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth()
@@ -42,7 +82,23 @@ function CashFlowRouteGuard({ children }: { children: React.ReactNode }) {
   return <>{children}</>
 }
 
+function AppShell() {
+  // Aplica tema/acento salvo antes da primeira pintura das rotas.
+  useAppearanceBoot()
+  return <RoutesInner />
+}
+
 export default function App() {
+  return (
+    <ErrorBoundary>
+      <AuthProvider>
+        <AppShell />
+      </AuthProvider>
+    </ErrorBoundary>
+  )
+}
+
+function RoutesInner() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
