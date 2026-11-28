@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-28T22:57:17.803Z",
+  "generatedAt": "2026-11-28T23:30:52.080Z",
   "collections": [
     {
       "name": "users",
@@ -179,11 +179,11 @@
       "name": "contacts",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != '' && tenant = @request.auth.tenant",
-        "view": "@request.auth.id != '' && tenant = @request.auth.tenant",
+        "list": "@request.auth.id != '' && tenant = @request.auth.tenant && deleted != true",
+        "view": "@request.auth.id != '' && tenant = @request.auth.tenant && deleted != true",
         "create": "@request.auth.id != '' && tenant = @request.auth.tenant",
         "update": "@request.auth.id != '' && tenant = @request.auth.tenant",
-        "delete": "@request.auth.id != '' && tenant = @request.auth.tenant"
+        "delete": null
       },
       "fields": [
         {
@@ -342,6 +342,36 @@
         {
           "name": "vendas",
           "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created_by",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "updated_by",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "deleted",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "deleted_by",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "deleted_at",
+          "type": "date",
           "required": false,
           "system": false
         }
@@ -898,6 +928,76 @@
         }
       ],
       "indexes": ["CREATE UNIQUE INDEX idx_module_settings_tenant ON module_settings (tenant)"]
+    },
+    {
+      "name": "audit_log",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && tenant = @request.auth.tenant",
+        "view": "@request.auth.id != '' && tenant = @request.auth.tenant",
+        "create": null,
+        "update": null,
+        "delete": null
+      },
+      "fields": [
+        {
+          "name": "tenant",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "tenants"
+        },
+        {
+          "name": "action",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "entity",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "record_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "record_label",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "user_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "user_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "details",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_audit_log_tenant ON audit_log (tenant, created)"]
     }
   ]
 }

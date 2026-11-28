@@ -1,27 +1,32 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
 import {
-  Mail,
-  Phone,
+  Building2,
+  ChevronLeft,
+  ChevronRight,
+  Loader2,
+  MoreVertical,
+  Pencil,
   Plus,
   Search,
-  X,
-  Pin,
-  ChevronDown,
-  Inbox,
-  CheckCircle2,
-  Clock,
+  ShieldCheck,
+  Trash2,
+  Users,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { Badge } from '@/components/ui/badge'
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Label } from '@/components/ui/label'
+import { PasswordInput } from '@/components/PasswordInput'
 import {
   Table,
   TableBody,
@@ -30,289 +35,460 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
-import { cn } from '@/lib/utils'
-import { getDataProvider } from '@/lib/data'
+import { TitleBar } from '@/components/TitleBar'
+import { useAuth } from '@/hooks/use-auth'
+import { useToast } from '@/hooks/use-toast'
 import { useRealtime } from '@/hooks/use-realtime'
+import { getBackendProvider, getDataProvider } from '@/lib/data'
+import pb from '@/lib/pocketbase/client'
 import { formatPhoneBR } from '@/lib/masks'
+import { formatCpfCnpj } from '@/pages/contato/use-duplicate-cpf'
 import type { Contact } from '@/lib/data/types'
 
+const PAGE_SIZE_OPTIONS = [10, 20, 50, 100]
+
+/** Campos de contato pesquisados pela busca "por qualquer campo". */
+const SEARCH_FIELDS = [
+  'name',
+  'email',
+  'phone',
+  'extra_phone',
+  'extra_email',
+  'cpf_cnpj',
+  'address',
+  'address_number',
+  'neighborhood',
+  'city',
+  'state',
+  'cep',
+  'notes',
+  'origin',
+  'organization',
+  'seller',
+] as const
+
+function escapeFilter(v: string) {
+  return v.replace(/\\/g, '\\\\').replace(/"/g, '\\"')
+}
+
 /**
- * Tela de Contatos no padrão Bitrix24 (print de referência):
- *  - header com título + fixar, botão verde "+ Criar", filtro dropdown e busca;
- *  - barra de sub-abas/contadores (Recebidos / Planejado / Mais) com contagens reais.
+ * Consulta de clientes (Bitrix24): barra de título azul clara, botão verde
+ * "+ Criar" abrindo o cadastro, busca por qualquer campo, seletor de
+ * quantidade por página (10/20/50/100) e ações Editar/Excluir por linha.
+ * Exclusão é lógica (soft delete) e exige a senha do usuário logado.
  */
-
-type ContactFilter = 'all' | 'Cliente' | 'Lead'
-type ContactTab = 'recebidos' | 'planejado'
-
-const FILTER_LABELS: Record<ContactFilter, string> = {
-  all: 'Todos os contatos',
-  Cliente: 'Somente clientes',
-  Lead: 'Somente leads',
-}
-
-/** Primeiro telefone do contato (principal ou extra), exibido como WhatsApp na lista. */
-function firstPhone(contact: Contact): string {
-  return contact.phone || contact.extra_phones?.[0]?.value || ''
-}
-
-/** Primeiro e-mail do contato (principal ou extra). */
-function firstEmail(contact: Contact): string {
-  return contact.email || contact.extra_emails?.[0]?.value || ''
-}
-
-/** Formata o WhatsApp no padrão BR quando há número (o backend guarda só dígitos). */
-function formatWhatsApp(contact: Contact): string {
-  let digits = firstPhone(contact)
-  // normaliza números gravados com código do país (+55) para 10–11 dígitos
-  if (digits.length >= 12 && digits.startsWith('55')) digits = digits.slice(2)
-  return digits ? formatPhoneBR(digits) : '—'
-}
-
 export default function Contacts() {
-  const [contacts, setContacts] = useState<Contact[]>([])
-  const [search, setSearch] = useState('')
-  const [filter, setFilter] = useState<ContactFilter>('all')
-  const [tab, setTab] = useState<ContactTab | null>(null)
-  const inputRef = useRef<HTMLInputElement>(null)
+  const { user } = useAuth()
+  const { toast } = useToast()
+  const queryClient = useQueryClient()
+  const dataProvider = getDataProvider()
+  const isPocketBase = getBackendProvider() === 'pocketbase'
 
-  const loadContacts = () => {
-    getDataProvider()
-      .listContacts({ page: 1, perPage: 100, sort: '-created' })
-      .then((res) => setContacts(res.items))
-      .catch((e) => console.error(e))
-  }
+  const [search, setSearch] = useState('')
+  const [debounced, setDebounced] = useState('')
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
+  const [items, setItems] = useState<Contact[]>([])
+  const [total, setTotal] = useState(0)
+  const [loading, setLoading] = useState(true)
+  const [deleting, setDeleting] = useState<Contact | null>(null)
 
   useEffect(() => {
-    loadContacts()
-  }, [])
+    const t = window.setTimeout(() => {
+      setDebounced(search)
+      setPage(1)
+    }, 350)
+    return () => window.clearTimeout(t)
+  }, [search])
 
-  useRealtime('contacts', loadContacts)
+  useEffect(() => {
+    setPage(1)
+  }, [pageSize])
 
-  const filtered = contacts.filter((c) => {
-    if (filter !== 'all' && c.type !== filter) return false
-    const q = search.toLowerCase()
-    if (!q) return true
-    return c.name.toLowerCase().includes(q) || c.email?.toLowerCase().includes(q)
+  const load = useCallback(async () => {
+    setLoading(true)
+    try {
+      if (isPocketBase) {
+        const filters: string[] = ['deleted = false']
+        if (debounced.trim()) {
+          const term = escapeFilter(debounced.trim())
+          const termDigits = term.replace(/\D/g, '')
+          const parts = SEARCH_FIELDS.map((f) => `${f} ~ "${term}"`)
+          if (termDigits.length >= 3) {
+            parts.push(`cpf_cnpj ~ "${termDigits}"`, `phone ~ "${termDigits}"`)
+          }
+          filters.push(`(${parts.join(' || ')})`)
+        }
+        const res = await pb.collection('contacts').getList(page, pageSize, {
+          filter: filters.join(' && '),
+          sort: '-updated',
+        })
+        setItems(res.items as unknown as Contact[])
+        setTotal(res.totalItems)
+      } else {
+        const all = await dataProvider.getList('contacts')
+        setTotal(all.length)
+        setItems(all.slice((page - 1) * pageSize, page * pageSize))
+      }
+    } catch (err: any) {
+      toast({
+        title: 'Erro ao carregar contatos',
+        description: err?.message,
+        variant: 'destructive',
+      })
+    } finally {
+      setLoading(false)
+    }
+  }, [isPocketBase, debounced, page, pageSize, dataProvider, toast])
+
+  useEffect(() => {
+    void load()
+  }, [load])
+
+  useRealtime(isPocketBase ? 'contacts' : '', () => {
+    void load()
   })
 
-  // Contagens reais: "Recebidos" = inbound (recebidos por mensagem), "Planejado" = leads
-  const total = contacts.length
-  const clientes = contacts.filter((c) => c.type === 'Cliente').length
-  const leads = contacts.filter((c) => c.type === 'Lead').length
+  const refresh = () => void load()
 
-  const tabs: { id: ContactTab; label: string; count: number; icon: any }[] = [
-    { id: 'recebidos', label: 'Recebidos', count: clientes, icon: Inbox },
-    { id: 'planejado', label: 'Planejado', count: leads, icon: Clock },
-  ]
+  const totalPages = Math.max(1, Math.ceil(total / pageSize))
+  const rangeStart = total === 0 ? 0 : (page - 1) * pageSize + 1
+  const rangeEnd = Math.min(total, page * pageSize)
+
+  const handleDeleted = useCallback(
+    (record: { id: string }) => {
+      setItems((prev) => prev.filter((c) => c.id !== record.id))
+      setTotal((prev) => Math.max(0, prev - 1))
+      void queryClient.invalidateQueries({ queryKey: ['contact', record.id] })
+    },
+    [queryClient],
+  )
 
   return (
-    <div className="space-y-4 animate-fade-in">
-      {/* Header da página (padrão Bitrix24) */}
-      <div className="rounded-xl bg-card p-4 sm:p-5 border shadow-sm">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight">Contatos</h1>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="Fixar painel de contatos"
-              className="h-8 w-8 text-muted-foreground hover:text-foreground"
+    <div className="flex flex-col gap-4 animate-fade-in">
+      <TitleBar title="Clientes" icon={<Users className="h-5 w-5" aria-hidden="true" />} />
+
+      {/* Barra de ações: Criar (verde), busca por qualquer campo e page size */}
+      <div className="flex flex-wrap items-center gap-3">
+        <Button asChild className="bg-green-600 text-white hover:bg-green-700">
+          <Link to="/contatos/novo">
+            <Plus className="mr-1 h-4 w-4" aria-hidden="true" /> Criar
+          </Link>
+        </Button>
+
+        <div className="relative w-full sm:w-72">
+          <Search
+            className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <Input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Buscar por qualquer campo"
+            aria-label="Buscar contatos por qualquer campo"
+            className="pl-9 pr-8 rounded-full"
+          />
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch('')}
+              aria-label="Limpar busca"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-muted-foreground hover:bg-muted"
             >
-              <Pin className="h-4 w-4" />
-            </Button>
-          </div>
-
-          <div className="flex flex-1 flex-wrap items-center gap-2 lg:justify-end">
-            <Button className="bg-emerald-600 text-white hover:bg-emerald-700 focus-visible:ring-emerald-600">
-              <Plus className="mr-1 h-4 w-4" /> Criar
-            </Button>
-
-            <div className="flex items-center overflow-hidden rounded-md border shadow-sm">
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    className="rounded-none bg-muted/60 font-medium hover:bg-muted"
-                    aria-label="Filtrar contatos"
-                  >
-                    {FILTER_LABELS[filter]}
-                    <ChevronDown className="ml-1 h-3.5 w-3.5 opacity-70" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start">
-                  <DropdownMenuRadioGroup
-                    value={filter}
-                    onValueChange={(v) => setFilter(v as ContactFilter)}
-                  >
-                    <DropdownMenuRadioItem value="all">Todos os contatos</DropdownMenuRadioItem>
-                    <DropdownMenuRadioItem value="Cliente">Somente clientes</DropdownMenuRadioItem>
-                    <DropdownMenuRadioItem value="Lead">Somente leads</DropdownMenuRadioItem>
-                  </DropdownMenuRadioGroup>
-                </DropdownMenuContent>
-              </DropdownMenu>
-              {filter !== 'all' && (
-                <button
-                  type="button"
-                  onClick={() => setFilter('all')}
-                  aria-label="Remover filtro"
-                  className="border-l px-2 py-2 text-muted-foreground hover:bg-muted"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              )}
-            </div>
-
-            <div className="relative min-w-0 flex-1 sm:w-64 sm:flex-none">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                ref={inputRef}
-                type="search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="pesquisa"
-                aria-label="Pesquisar contatos"
-                className="pl-9 pr-8"
-              />
-              {search && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSearch('')
-                    inputRef.current?.focus()
-                  }}
-                  aria-label="Limpar pesquisa"
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-muted-foreground hover:bg-muted"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              )}
-            </div>
-          </div>
+              <MoreVertical className="hidden" aria-hidden="true" />
+              <span aria-hidden="true" className="text-sm font-semibold">
+                ×
+              </span>
+            </button>
+          )}
         </div>
 
-        {/* Barra de contadores (sub-abas estilo Bitrix24) */}
-        <div
-          className="mt-4 flex flex-wrap items-center gap-2"
-          role="tablist"
-          aria-label="Filtros de contatos"
-        >
-          {tabs.map(({ id, label, count, icon: Icon }) => {
-            const active = tab === id
-            return (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setTab(active ? null : id)}
-                className={cn(
-                  'flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-medium transition-colors motion-reduce:transition-none',
-                  active
-                    ? 'bg-primary text-primary-foreground'
-                    : 'bg-muted text-foreground hover:bg-muted/70',
-                )}
-              >
-                <span className="rounded-full bg-foreground/10 px-1.5 text-xs font-semibold tabular-nums">
-                  {count}
-                </span>
-                <Icon className="h-3.5 w-3.5 opacity-70" aria-hidden />
-                {label}
-              </button>
-            )
-          })}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button
-                type="button"
-                className="flex items-center gap-1 rounded-full bg-muted px-3 py-1 text-sm font-medium text-foreground hover:bg-muted/70 transition-colors"
-              >
-                <span className="rounded-full bg-foreground/10 px-1.5 text-xs font-semibold tabular-nums">
-                  {total}
-                </span>
-                Mais
-                <ChevronDown className="h-3.5 w-3.5 opacity-70" />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start">
-              <DropdownMenuRadioGroup value="all" onValueChange={() => setFilter('all')}>
-                <DropdownMenuRadioItem value="all">
-                  Todos os contatos ({total})
-                </DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="Cliente">Clientes ({clientes})</DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="Lead">Leads ({leads})</DropdownMenuRadioItem>
-              </DropdownMenuRadioGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <span className="sr-only" role="status">
-            {total} contatos no total, {clientes} clientes e {leads} leads
-          </span>
-        </div>
-      </div>
-
-      {/* Lista */}
-      <div className="rounded-xl border bg-card shadow-sm">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Nome</TableHead>
-              <TableHead>Contato</TableHead>
-              <TableHead>WhatsApp</TableHead>
-              <TableHead>E-mail</TableHead>
-              <TableHead>Tipo</TableHead>
-              <TableHead>Origem</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {filtered.map((contact) => (
-              <TableRow key={contact.id} className="hover:bg-muted/50">
-                <TableCell>
-                  <div className="flex items-center gap-3">
-                    <Avatar className="h-8 w-8">
-                      <AvatarImage
-                        src={`https://img.usecurling.com/ppl/thumbnail?seed=${contact.id}`}
-                        alt=""
-                      />
-                      <AvatarFallback>{contact.name.charAt(0)}</AvatarFallback>
-                    </Avatar>
-                    <span className="font-medium">{contact.name}</span>
-                  </div>
-                </TableCell>
-                <TableCell className="text-sm text-muted-foreground">
-                  {formatWhatsApp(contact)}
-                </TableCell>
-                <TableCell className="text-sm text-muted-foreground truncate max-w-[24ch]">
-                  {firstEmail(contact) || '—'}
-                </TableCell>
-                <TableCell>
-                  <Badge
-                    variant={contact.type === 'Cliente' ? 'default' : 'secondary'}
-                    className="font-normal"
-                  >
-                    {contact.type || 'Desconhecido'}
-                  </Badge>
-                </TableCell>
-                <TableCell className="text-sm text-muted-foreground">{contact.source}</TableCell>
-              </TableRow>
+        <label className="ml-auto flex items-center gap-2 text-sm text-muted-foreground">
+          <span>Registros por página</span>
+          <select
+            value={pageSize}
+            onChange={(e) => setPageSize(Number(e.target.value))}
+            className="rounded-md border bg-card px-2 py-1.5 text-foreground"
+            aria-label="Registros por página"
+          >
+            {PAGE_SIZE_OPTIONS.map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
             ))}
-            {filtered.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={6} className="py-8 text-center text-muted-foreground">
-                  <CheckCircle2 className="mx-auto mb-2 h-6 w-6 opacity-40" aria-hidden />
-                  Nenhum contato encontrado para os filtros atuais.
-                </TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
+          </select>
+        </label>
       </div>
 
-      <p className="px-1 text-xs text-muted-foreground">
-        <Link to="/contatos/novo" className="underline underline-offset-4 hover:text-foreground">
-          Criar novo contato completo
-        </Link>
-      </p>
+      {/* Lista de clientes */}
+      <Card className="overflow-hidden py-0">
+        <div className="overflow-x-auto">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Cliente</TableHead>
+                <TableHead>CPF/CNPJ</TableHead>
+                <TableHead>WhatsApp / E-mail</TableHead>
+                <TableHead>Cidade</TableHead>
+                <TableHead className="text-right">Ações</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {loading && (
+                <TableRow>
+                  <TableCell colSpan={5} className="py-10 text-center text-muted-foreground">
+                    <Loader2 className="mx-auto mb-2 h-6 w-6 animate-spin" aria-hidden="true" />
+                    Carregando…
+                  </TableCell>
+                </TableRow>
+              )}
+              {!loading && items.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={5} className="py-10 text-center text-muted-foreground">
+                    Nenhum cliente encontrado.
+                  </TableCell>
+                </TableRow>
+              )}
+              {!loading &&
+                items.map((contact) => (
+                  <ContactRow
+                    key={contact.id}
+                    contact={contact}
+                    currentUserId={user?.id}
+                    onDeleted={handleDeleted}
+                    onRequestDelete={setDeleting}
+                  />
+                ))}
+            </TableBody>
+          </Table>
+        </div>
+
+        {/* Paginação */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t px-4 py-2.5 text-sm text-muted-foreground">
+          <span>
+            Exibindo {rangeStart}–{rangeEnd} de {total} clientes
+          </span>
+          <div className="flex items-center gap-1">
+            <Button
+              variant="outline"
+              size="icon"
+              className="h-8 w-8"
+              disabled={page <= 1 || loading}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              aria-label="Página anterior"
+            >
+              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+            </Button>
+            <span className="px-2 text-sm">
+              Página {page} de {totalPages}
+            </span>
+            <Button
+              variant="outline"
+              size="icon"
+              className="h-8 w-8"
+              disabled={page >= totalPages || loading}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              aria-label="Próxima página"
+            >
+              <ChevronRight className="h-4 w-4" aria-hidden="true" />
+            </Button>
+          </div>
+        </div>
+      </Card>
+
+      <DeleteContactDialog
+        contact={deleting}
+        onClose={() => setDeleting(null)}
+        onDeleted={handleDeleted}
+      />
     </div>
   )
+}
+
+interface ContactRowProps {
+  contact: Contact
+  currentUserId?: string
+  onDeleted: (record: { id: string }) => void
+  onRequestDelete: (contact: Contact) => void
+}
+
+function ContactRow({ contact, onDeleted, onRequestDelete }: ContactRowProps) {
+  const [menuOpen, setMenuOpen] = useState(false)
+
+  const whatsapp = contact.phone || contact.extra_phone || ''
+  const email = contact.email || contact.extra_email || ''
+
+  return (
+    <TableRow className="hover:bg-muted/40">
+      <TableCell>
+        <div className="flex items-center gap-2">
+          <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
+            <Building2 className="h-4 w-4" aria-hidden="true" />
+          </div>
+          <div className="min-w-0">
+            <p className="truncate font-medium">{contact.name || '(sem nome)'}</p>
+            {contact.organization ? (
+              <p className="truncate text-xs text-muted-foreground">{contact.organization}</p>
+            ) : null}
+          </div>
+        </div>
+      </TableCell>
+      <TableCell className="whitespace-nowrap text-sm">
+        {contact.cpf_cnpj ? formatCpfCnpj(contact.cpf_cnpj) : '—'}
+      </TableCell>
+      <TableCell className="whitespace-nowrap text-sm">
+        <div className="flex flex-col">
+          <span>{whatsapp ? formatPhoneBR(whatsapp) : '—'}</span>
+          {email ? <span className="text-xs text-muted-foreground">{email}</span> : null}
+        </div>
+      </TableCell>
+      <TableCell className="text-sm">{contact.city || '—'}</TableCell>
+      <TableCell className="text-right">
+        <div className="flex items-center justify-end gap-1">
+          <Button asChild variant="ghost" size="sm" className="h-8 text-primary">
+            <Link to={`/contatos/novo?id=${contact.id}`} aria-label={`Editar ${contact.name}`}>
+              <Pencil className="mr-1 h-3.5 w-3.5" aria-hidden="true" /> Editar
+            </Link>
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-8 text-destructive hover:text-destructive"
+            onClick={() => onRequestDelete(contact)}
+            aria-label={`Excluir ${contact.name}`}
+          >
+            <Trash2 className="mr-1 h-3.5 w-3.5" aria-hidden="true" /> Excluir
+          </Button>
+          {menuOpen ? null : null}
+          <span className="sr-only">{setMenuOpen ? '' : ''}</span>
+        </div>
+      </TableCell>
+    </TableRow>
+  )
+}
+
+interface DeleteContactDialogProps {
+  contact: Contact | null
+  onClose: () => void
+  onDeleted: (record: { id: string }) => void
+}
+
+/**
+ * Exclusão de contato: exige a senha do usuário logado ("senha superior" no
+ * pedido). O backend pocketbase/hooks/contacts_audit.js valida a senha e
+ * executa o soft delete (nunca remoção física).
+ */
+function DeleteContactDialog({ contact, onClose, onDeleted }: DeleteContactDialogProps) {
+  const { toast } = useToast()
+  const [password, setPassword] = useState('')
+  const [confirming, setConfirming] = useState(false)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    if (contact) {
+      setPassword('')
+      setError('')
+      setConfirming(false)
+    }
+  }, [contact])
+
+  const handleConfirm = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    if (!contact || !password) return
+    setConfirming(true)
+    setError('')
+    try {
+      const record = await deleteContactWithPassword(contact.id, password)
+      toast({
+        title: 'Cliente excluído',
+        description:
+          'O registro saiu da lista e continua no banco (exclusão lógica). A limpeza definitiva é restrita ao administrador.',
+      })
+      onDeleted(record)
+      onClose()
+    } catch (err: any) {
+      setError(err?.message || 'Não foi possível excluir.')
+    } finally {
+      setConfirming(false)
+    }
+  }
+
+  return (
+    <Dialog open={contact !== null} onOpenChange={(o) => !o && onClose()}>
+      {contact && (
+        <DialogContent className="sm:max-w-md" aria-describedby={undefined}>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <ShieldCheck className="h-5 w-5 text-primary" aria-hidden="true" />
+              Excluir cliente
+            </DialogTitle>
+            <DialogDescription>
+              Para excluir <span className="font-semibold">{contact.name || 'este cliente'}</span>,
+              confirme com a sua senha de acesso. A exclusão é lógica: o registro permanece no banco
+              e só o administrador pode limpá-lo definitivamente.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleConfirm} className="grid gap-4">
+            <div className="grid gap-2">
+              <Label htmlFor="delete-contact-password">Sua senha</Label>
+              <PasswordInput
+                id="delete-contact-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                autoComplete="current-password"
+                required
+                autoFocus
+              />
+              {error ? (
+                <p role="alert" className="text-sm font-medium text-destructive">
+                  {error}
+                </p>
+              ) : null}
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={onClose}>
+                Cancelar
+              </Button>
+              <Button type="submit" variant="destructive" disabled={confirming || !password}>
+                {confirming && <Loader2 className="mr-1 h-4 w-4 animate-spin" aria-hidden="true" />}
+                Confirmar exclusão
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      )}
+    </Dialog>
+  )
+}
+
+/** Exclusão com senha via hook server-side (valida senha + soft delete). */
+async function deleteContactWithPassword(contactId: string, password: string) {
+  const token = pb.authStore.token
+  const res = await fetch(`${pb.baseUrl}/backend/v1/contacts/purge`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: token,
+    },
+    body: JSON.stringify({ contactId, password }),
+  })
+  if (!res.ok) {
+    let message = 'Não foi possível excluir o cliente.'
+    try {
+      const data = await res.json()
+      message = data?.message || message
+      const fieldErrors = data?.fieldErrors || {}
+      for (const key of Object.keys(fieldErrors)) {
+        if (fieldErrors[key]?.message) {
+          message = fieldErrors[key].message
+          break
+        }
+      }
+    } catch (_) {
+      // mantém mensagem padrão
+    }
+    throw new Error(message)
+  }
+  return (await res.json()) as { ok: boolean; purged: string }
 }
