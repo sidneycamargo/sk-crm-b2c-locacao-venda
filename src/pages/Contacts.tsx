@@ -128,9 +128,15 @@ export default function Contacts() {
         setItems(res.items as unknown as Contact[])
         setTotal(res.totalItems)
       } else {
-        const all = await dataProvider.getList('contacts')
-        setTotal(all.length)
-        setItems(all.slice((page - 1) * pageSize, page * pageSize))
+        // Contrato data (types.ts): listContacts já é paginado e aceita filtro.
+        const res = await dataProvider.listContacts({
+          page,
+          perPage: pageSize,
+          sort: '-updated',
+          filter: debounced.trim() ? `name ~ "${escapeFilter(debounced.trim())}"` : undefined,
+        })
+        setItems(res.items)
+        setTotal(res.totalItems)
       }
     } catch (err: any) {
       toast({
@@ -158,8 +164,10 @@ export default function Contacts() {
   const rangeEnd = Math.min(total, page * pageSize)
 
   const handleDeleted = useCallback(
-    (record: { id: string }) => {
-      setItems((prev) => prev.filter((c) => c.id !== record.id))
+    (record: { id?: string; softDeleted?: string }) => {
+      const removedId = record.id ?? record.softDeleted
+      if (!removedId) return
+      setItems((prev) => prev.filter((c) => c.id !== removedId))
       setTotal((prev) => Math.max(0, prev - 1))
       void queryClient.invalidateQueries({ queryKey: ['contact', record.id] })
     },
@@ -400,7 +408,7 @@ function DeleteContactDialog({ contact, onClose, onDeleted }: DeleteContactDialo
         description:
           'O registro saiu da lista e continua no banco (exclusão lógica). A limpeza definitiva é restrita ao administrador.',
       })
-      onDeleted(record)
+      onDeleted({ id: record.softDeleted })
       onClose()
     } catch (err: any) {
       setError(err?.message || 'Não foi possível excluir.')

@@ -32,6 +32,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { useToast } from '@/hooks/use-toast'
 import { useAuth } from '@/hooks/use-auth'
+import { TitleBar } from '@/components/TitleBar'
 import { StageEditDialog } from '@/components/crm/StageEditDialog'
 import { PipelineDialog } from '@/components/crm/PipelineDialog'
 import { StageGroupLabel, StagePill } from '@/components/crm/StagePill'
@@ -142,13 +143,21 @@ export function PipelinesModal({ open, onOpenChange }: PipelinesModalProps) {
         aria-busy={busy}
       >
         <div className="max-h-[calc(100dvh-6rem)] overflow-y-auto p-6 custom-scrollbar">
-          {/* Cabeçalho do modal com o botão de fechar VERMELHO à direita. */}
-          <div className="flex flex-wrap items-center gap-2 pr-10">
-            <DialogTitle asChild>
-              <h2 className="text-xl font-bold text-foreground">
-                Pipelines e túneis de vendas: <span className="font-semibold">negócios</span>
-              </h2>
-            </DialogTitle>
+          <DialogDescription className="sr-only">
+            Gerencie os pipelines e as fases do funil de vendas. Feche com o botão vermelho ou
+            pressionando Escape.
+          </DialogDescription>
+
+          <DialogTitle asChild>
+            <TitleBar
+              title="Pipelines e túneis de vendas: negócios"
+              description="Gerencie os funis e as fases do funil de vendas."
+              icon={<TrendingUp className="h-5 w-5" aria-hidden="true" />}
+              onClose={() => onOpenChange(false)}
+            />
+          </DialogTitle>
+
+          <div className="mt-4 flex flex-wrap items-center gap-2">
             <div className="ml-auto flex items-center gap-2">
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -172,20 +181,6 @@ export function PipelinesModal({ open, onOpenChange }: PipelinesModalProps) {
               </Button>
             </div>
           </div>
-          <DialogDescription className="sr-only">
-            Gerencie os pipelines e as fases do funil de vendas. Feche com o botão vermelho ou
-            pressionando Escape.
-          </DialogDescription>
-
-          {/* X vermelho no canto superior direito (padrão dos modais do Bitrix24). */}
-          <button
-            type="button"
-            onClick={() => onOpenChange(false)}
-            aria-label="Fechar"
-            className="absolute right-3 top-3 grid h-8 w-8 place-items-center rounded-full text-red-600 transition-colors hover:bg-red-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 motion-reduce:transition-none dark:hover:bg-red-950"
-          >
-            <X className="h-5 w-5" aria-hidden="true" />
-          </button>
 
           <div className="mt-4 space-y-4">
             {loading && (

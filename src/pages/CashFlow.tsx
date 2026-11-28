@@ -8,6 +8,7 @@ import {
   Plus,
   Trash2,
   Wallet,
+  WalletCards,
 } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -15,6 +16,8 @@ import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/hooks/use-toast'
+import { TitleBar } from '@/components/TitleBar'
+import { useNavigate } from 'react-router-dom'
 import {
   Select,
   SelectContent,
@@ -89,6 +92,7 @@ function defaultPeriod(): PeriodFilter {
 }
 
 export default function CashFlow() {
+  const navigate = useNavigate()
   const { user } = useAuth()
   const { canViewCashFlow, canManageCashFlow, loading: loadingPerms } = usePermissions()
   const [entries, setEntries] = useState<CashFlowEntry[]>([])
@@ -203,13 +207,13 @@ export default function CashFlow() {
 
   return (
     <div className="space-y-6 animate-fade-in pb-10">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Fluxo de Caixa</h1>
-          <p className="text-muted-foreground">
-            Lançamentos financeiros da sua empresa (entradas e saídas).
-          </p>
-        </div>
+      <TitleBar
+        title="Fluxo de Caixa"
+        description="Lançamentos financeiros da sua empresa (entradas e saídas)."
+        icon={<WalletCards className="h-5 w-5" aria-hidden="true" />}
+        onClose={() => navigate(-1)}
+      >
+        <div className="mt-2" />
         {canManageCashFlow && (
           <Button
             onClick={() => {
@@ -220,7 +224,7 @@ export default function CashFlow() {
             <Plus className="h-4 w-4 mr-2" /> Novo lançamento
           </Button>
         )}
-      </div>
+      </TitleBar>
 
       <div className="grid gap-4 md:grid-cols-3">
         <Card className="shadow-sm">

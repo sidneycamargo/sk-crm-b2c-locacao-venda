@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -9,6 +10,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { ListTodo } from 'lucide-react'
+import { TitleBar } from '@/components/TitleBar'
 import { TaskCreateDialog } from '@/components/tasks/TaskCreateDialog'
 import { TaskTable, type TaskSortDir } from '@/components/tasks/TaskTable'
 import { TaskTableFooter, type BulkAction } from '@/components/tasks/TaskTableFooter'
@@ -27,6 +30,7 @@ const DEFAULT_PER_PAGE = 50
 
 /** Página "Minhas Tarefas" (/tarefas): lista com busca, filtro, seleção e ações em massa. */
 export default function Tasks() {
+  const navigate = useNavigate()
   const { toast } = useToast()
   const [tasks, setTasks] = useState<Task[]>([])
   const [loading, setLoading] = useState(true)
@@ -136,6 +140,12 @@ export default function Tasks() {
 
   return (
     <div className="space-y-4">
+      <TitleBar
+        title="Minhas Tarefas"
+        description="Organize e acompanhe as tarefas do time"
+        icon={<ListTodo className="h-5 w-5" aria-hidden="true" />}
+        onClose={() => navigate(-1)}
+      />
       <TaskToolbar
         query={query}
         onQueryChange={(value) => {
