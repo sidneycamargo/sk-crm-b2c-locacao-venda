@@ -1,70 +1,162 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import {
-  Building2,
-  Calendar,
-  KanbanSquare,
-  MessageCircle,
-  Settings,
-  Users,
-  Wallet,
-  X,
-} from 'lucide-react'
+import { ChevronDown, Settings, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/hooks/use-auth'
-import { usePermissions } from '@/hooks/use-permissions'
+import { createElement } from 'react'
+import { SIDEBAR_FOOTER, SIDEBAR_GROUPS, type SidebarGroup } from '@/lib/navigation'
 
 /**
- * Sidebar escura à esquerda com navegação de módulos, item ativo destacado e
- * bloco de destaque no rodapé (padrão da referência Bitrix24).
+ * Sidebar esquerda = MENU PRINCIPAL (padrão Bitrix24): grupos com cabeçalho
+ * recolhível, itens com ícone, badge de não lidas no Messenger e
+ * Configurações isolado no rodapé. Nenhum item aqui se repete na topbar.
  */
-export function AppSidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
+
+function SidebarLink({
+  label,
+  to,
+  icon,
+  badge,
+  active,
+  onClick,
+}: {
+  label: string
+  to?: string
+  icon: any
+  badge?: number
+  active: boolean
+  onClick?: () => void
+}) {
+  const className = cn(
+    'mx-2 mb-0.5 flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors motion-reduce:transition-none',
+    active
+      ? 'bg-sidebar-accent text-sidebar-foreground font-semibold'
+      : 'text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground',
+  )
+
+  const inner = (
+    <>
+      {createElement(icon, { className: 'h-4 w-4 shrink-0' })}
+      <span className="flex-1 truncate">{label}</span>
+      {typeof badge === 'number' && badge > 0 && (
+        <span
+          className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1.5 text-[11px] font-bold text-white"
+          aria-label={`${badge} não lidas`}
+        >
+          {badge}
+        </span>
+      )}
+    </>
+  )
+
+  if (!to) {
+    return (
+      <span className={cn(className, 'cursor-default opacity-70')} aria-disabled="true">
+        {inner}
+      </span>
+    )
+  }
+
+  return (
+    <Link
+      to={to}
+      onClick={onClick}
+      aria-current={active ? 'page' : undefined}
+      className={className}
+    >
+      {inner}
+    </Link>
+  )
+}
+
+function SidebarCollapsibleGroup({ group }: { group: SidebarGroup }) {
+  const [open, setOpen] = useState(true)
+  const location = useLocation()
+  const panelId = `sidebar-group-${group.id}`
+
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        aria-controls={panelId}
+        className="flex w-full items-center gap-2 rounded-md px-4 py-2 text-left text-[13px] font-semibold text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground transition-colors"
+      >
+        <ChevronDown
+          className={cn(
+            'h-3.5 w-3.5 shrink-0 transition-transform motion-reduce:transition-none',
+            !open && '-rotate-90',
+          )}
+        />
+        <span className="truncate">{group.label}</span>
+      </button>
+      {open && (
+        <ul id={panelId} role="list" className="pb-1">
+          {group.items.map((item) => (
+            <li key={item.label}>
+              <SidebarLink
+                label={item.label}
+                to={item.to}
+                icon={item.icon}
+                badge={item.badge}
+                active={!!item.to && location.pathname.startsWith(item.to)}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+    </li>
+  )
+}
+
+export function AppSidebar({
+  open,
+  onClose,
+  unreadCount,
+}: {
+  open: boolean
+  onClose: () => void
+  unreadCount: number
+}) {
   const location = useLocation()
   const { user, signOut } = useAuth()
-  const { canViewCashFlow } = usePermissions()
   const backdropRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (open && backdropRef.current) backdropRef.current.focus()
   }, [open])
 
-  const NAV = [
-    { label: 'Messenger', to: '/chat', icon: MessageCircle },
-    { label: 'Calendário', to: '/', icon: Calendar },
-    { label: 'Dashboard', to: '/', icon: KanbanSquare, exact: true },
-    { label: 'Negócios', to: '/crm', icon: KanbanSquare },
-    { label: 'Clientes', to: '/contatos', icon: Users },
-    ...(canViewCashFlow ? [{ label: 'Fluxo de Caixa', to: '/fluxo-de-caixa', icon: Wallet }] : []),
-    { label: 'Configurações', to: '/configuracoes', icon: Settings },
-  ]
+  const groups = SIDEBAR_GROUPS.map((group) =>
+    group.id === 'collaboration'
+      ? {
+          ...group,
+          items: group.items.map((item) =>
+            item.label === 'Messenger' ? { ...item, badge: unreadCount } : item,
+          ),
+        }
+      : group,
+  )
 
   const content = (
     <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
-      <nav aria-label="Módulos" className="flex-1 overflow-y-auto py-3 custom-scrollbar">
-        {NAV.map((item) => {
-          const active = item.exact
-            ? location.pathname === item.to
-            : location.pathname.startsWith(item.to)
-          if (item.to === '/' && !('exact' in item)) return null
-          return (
-            <Link
-              key={item.label}
-              to={item.to}
-              onClick={onClose}
-              aria-current={active ? 'page' : undefined}
-              className={cn(
-                'mx-2 mb-0.5 flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors',
-                active
-                  ? 'bg-sidebar-accent text-sidebar-foreground'
-                  : 'text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground',
-              )}
-            >
-              <item.icon className="h-4 w-4 shrink-0" />
-              <span className="truncate">{item.label}</span>
-            </Link>
-          )
-        })}
+      <nav aria-label="Menu principal" className="flex-1 overflow-y-auto py-3 custom-scrollbar">
+        <ul role="list">
+          {groups.map((group) => (
+            <SidebarCollapsibleGroup key={group.id} group={group} />
+          ))}
+        </ul>
       </nav>
+
+      <div className="border-t border-sidebar-border p-2">
+        <SidebarLink
+          label={SIDEBAR_FOOTER.label}
+          to={SIDEBAR_FOOTER.to}
+          icon={Settings}
+          active={location.pathname.startsWith(SIDEBAR_FOOTER.to!)}
+          onClick={onClose}
+        />
+      </div>
 
       <div className="border-t border-sidebar-border p-3">
         <div className="rounded-lg bg-sidebar-accent p-3">
@@ -85,9 +177,9 @@ export function AppSidebar({ open, onClose }: { open: boolean; onClose: () => vo
   return (
     <>
       {/* Desktop fixo */}
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-60 lg:block">{content}</aside>
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-60 lg:block pt-14">{content}</aside>
 
-      {/* Mobile: drawer com foco preso e fechamento por Escape */}
+      {/* Mobile: drawer com fechamento por Escape */}
       <div
         ref={backdropRef}
         tabIndex={-1}
@@ -125,7 +217,6 @@ export function AppSidebar({ open, onClose }: { open: boolean; onClose: () => vo
 export function SidebarBrand() {
   return (
     <div className="flex h-14 items-center gap-2 px-4 border-b border-sidebar-border bg-sidebar text-sidebar-foreground">
-      <Building2 className="h-5 w-5" />
       <span className="font-bold tracking-tight">B2C CRM</span>
     </div>
   )
