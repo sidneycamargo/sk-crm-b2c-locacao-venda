@@ -26,11 +26,10 @@ import {
 import {
   ClienteFields,
   DocumentoFields,
-  EmailsFields,
   EnderecoFields,
-  PhonesFields,
   VendasFields,
 } from './contato/form-sections'
+import { EmailsFields, PhonesFields } from './contato/form-lists'
 import { FormSection } from './contato/form-fields'
 
 type TabKey = 'cliente' | 'endereco' | 'vendas' | 'telefones' | 'emails'

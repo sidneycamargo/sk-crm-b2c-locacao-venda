@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { TextField, SelectField, EntryRow, FormSection, EmptyHint } from './form-fields'
+import { formatPhoneBR } from '@/lib/masks'
 import {
   ESTADO_CIVIL_OPTIONS,
   ORIGEM_LEAD_OPTIONS,
@@ -44,6 +45,29 @@ export function ClienteFields({ values, errors, set }: SectionProps) {
         placeholder="Ex.: Maria Souza"
         onChange={(v) => set('name', v)}
         className="sm:col-span-2"
+      />
+      {/* Contato principal na primeira aba: alimenta phone/email do payload */}
+      <TextField
+        label="WhatsApp principal"
+        name="whatsappCliente"
+        icon={Phone}
+        value={values.whatsapp}
+        error={errors.whatsapp}
+        inputMode="tel"
+        autoComplete="tel"
+        placeholder="(00) 00000-0000"
+        onChange={(v) => set('whatsapp', formatPhoneBR(v))}
+      />
+      <TextField
+        label="E-mail principal"
+        name="emailCliente"
+        type="email"
+        icon={Mail}
+        value={values.email}
+        error={errors.email}
+        autoComplete="email"
+        placeholder="nome@exemplo.com"
+        onChange={(v) => set('email', v)}
       />
       <TextField
         label="CPF / CNPJ"
@@ -156,10 +180,12 @@ export function EnderecoFields({
   onCepChange,
   onCepBlur,
 }: EnderecoProps) {
+  // Cada linha é um grid próprio: garante que CEP fique sozinho,
+  // Endereço+Número, Complemento+Bairro e Cidade+Estado em pares.
   return (
-    <>
-      <div className="space-y-4 sm:grid sm:grid-cols-4 sm:gap-4 sm:space-y-0">
-        {/* CEP: campo curto (1 coluna de 4), com busca ViaCEP */}
+    <div className="space-y-4">
+      {/* CEP: campo curto, na própria linha, com busca ViaCEP */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
         <TextField
           label="CEP"
           name="cep"
@@ -172,7 +198,9 @@ export function EnderecoFields({
           onBlur={onCepBlur}
           className="sm:col-span-1"
         />
-        {/* Endereço (largo) + Número (estreito) na mesma linha */}
+      </div>
+      {/* Endereço (largo) + Número (estreito) na mesma linha */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
         <TextField
           label="Endereço (rua, avenida…)"
           name="endereco"
@@ -193,7 +221,9 @@ export function EnderecoFields({
           onChange={(v) => set('numero', v)}
           className="sm:col-span-1"
         />
-        {/* Complemento + Bairro na mesma linha */}
+      </div>
+      {/* Complemento + Bairro na mesma linha */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
         <TextField
           label="Complemento"
           name="complemento"
@@ -210,7 +240,9 @@ export function EnderecoFields({
           onChange={(v) => set('bairro', v)}
           className="sm:col-span-3"
         />
-        {/* Cidade + Estado na mesma linha */}
+      </div>
+      {/* Cidade + Estado na mesma linha */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
         <TextField
           label="Cidade"
           name="cidade"
@@ -230,7 +262,7 @@ export function EnderecoFields({
           className="sm:col-span-1"
         />
       </div>
-    </>
+    </div>
   )
 }
 
@@ -368,7 +400,7 @@ function PhonesFields({
           inputMode="tel"
           autoComplete="tel"
           placeholder="(00) 00000-0000"
-          onChange={(v) => set('whatsapp', v)}
+          onChange={(v) => set('whatsapp', formatPhoneBR(v))}
         />
         {phones.map((p, i) => (
           <EntryRow
