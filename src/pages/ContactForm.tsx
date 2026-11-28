@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -46,6 +46,8 @@ const TABS: { key: TabKey; label: string; icon: typeof UserRound }[] = [
 const INITIAL_PHONES: PhoneEntry[] = [{ value: '', label: 'Pessoal' }]
 const INITIAL_EMAILS: EmailEntry[] = [{ value: '', label: 'Pessoal' }]
 
+type CepStatus = 'idle' | 'loading' | 'notFound'
+
 export default function ContactForm() {
   const navigate = useNavigate()
   const { toast } = useToast()
@@ -57,6 +59,8 @@ export default function ContactForm() {
   const [emails, setEmails] = useState<EmailEntry[]>(INITIAL_EMAILS)
   const [listErrors, setListErrors] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState(false)
+  const [cepStatus, setCepStatus] = useState<CepStatus>('idle')
+  const searchedCep = useRef('')
 
   const {
     handleSubmit,
@@ -72,6 +76,48 @@ export default function ContactForm() {
   const values = watch() as ContactFormValues
   const set = (key: keyof ContactFormValues, v: string | VendasEntry[]) =>
     setValue(key, v as never, { shouldValidate: false })
+
+  // ViaCEP: busca o endereço quando o CEP completa 8 dígitos (ou ao sair do campo)
+  // e preenche rua, bairro, cidade e UF automaticamente.
+  const fillFromCep = async (raw: string) => {
+    const cep = raw.replace(/\D/g, '')
+    if (cep.length !== 8 || searchedCep.current === cep) return
+    searchedCep.current = cep
+    setCepStatus('loading')
+    try {
+      const res = await fetch(`https://viacep.com.br/ws/${cep}/json/`)
+      const data = (await res.json()) as {
+        erro?: boolean | string
+        logradouro?: string
+        bairro?: string
+        localidade?: string
+        uf?: string
+      }
+      if (!res.ok || data.erro) throw new Error('CEP não encontrado')
+      setValue('endereco', data.logradouro ?? '')
+      setValue('bairro', data.bairro ?? '')
+      setValue('cidade', data.localidade ?? '')
+      setValue('estado', data.uf ?? '')
+      setCepStatus('idle')
+    } catch {
+      setCepStatus('notFound')
+    }
+  }
+
+  const handleCepChange = (v: string) => {
+    set('cep', v)
+    if (v.replace(/\D/g, '').length === 8) {
+      void fillFromCep(v)
+    } else if (cepStatus === 'notFound') {
+      // o usuário corrigiu o CEP: limpa o erro enquanto digita o novo
+      setCepStatus('idle')
+      searchedCep.current = ''
+    }
+  }
+
+  const handleCepBlur = () => {
+    void fillFromCep(values.cep)
+  }
 
   const onInvalid = (formErrors: typeof errors) => {
     const collected: Record<string, string> = {}
@@ -242,7 +288,12 @@ export default function ContactForm() {
                 description="Endereço residencial ou comercial"
                 icon={MapPin}
               >
-                <EnderecoFields {...sectionProps} />
+                <EnderecoFields
+                  {...sectionProps}
+                  cepStatus={cepStatus}
+                  onCepChange={handleCepChange}
+                  onCepBlur={handleCepBlur}
+                />
               </FormSection>
             </TabsContent>
             <TabsContent value="vendas" className="mt-0 space-y-4">

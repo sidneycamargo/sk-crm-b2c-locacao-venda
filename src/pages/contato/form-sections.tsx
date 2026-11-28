@@ -140,74 +140,96 @@ export function DocumentoFields({ values, errors, set }: SectionProps) {
   )
 }
 
-export function EnderecoFields({ values, errors, set }: SectionProps) {
+export type CepStatus = 'idle' | 'loading' | 'notFound'
+
+interface EnderecoProps extends SectionProps {
+  cepStatus?: CepStatus
+  onCepChange?: (v: string) => void
+  onCepBlur?: () => void
+}
+
+export function EnderecoFields({
+  values,
+  errors,
+  set,
+  cepStatus,
+  onCepChange,
+  onCepBlur,
+}: EnderecoProps) {
   return (
     <>
-      <TextField
-        label="CEP"
-        name="cep"
-        value={values.cep}
-        error={errors.cep}
-        inputMode="numeric"
-        autoComplete="postal-code"
-        placeholder="00000-000"
-        onChange={(v) => set('cep', v)}
-        className="sm:col-span-2"
-      />
-      <TextField
-        label="Endereço (rua, avenida…)"
-        name="endereco"
-        value={values.endereco}
-        error={errors.endereco}
-        autoComplete="street-address"
-        placeholder="Ex.: Rua das Flores"
-        onChange={(v) => set('endereco', v)}
-        className="sm:col-span-4"
-      />
-      <TextField
-        label="Número"
-        name="numero"
-        value={values.numero}
-        error={errors.numero}
-        inputMode="numeric"
-        placeholder="123"
-        onChange={(v) => set('numero', v)}
-        className="sm:col-span-1"
-      />
-      <TextField
-        label="Complemento"
-        name="complemento"
-        value={values.complemento}
-        placeholder="Apto, bloco…"
-        onChange={(v) => set('complemento', v)}
-        className="sm:col-span-2"
-      />
-      <TextField
-        label="Bairro"
-        name="bairro"
-        value={values.bairro}
-        placeholder="Centro"
-        onChange={(v) => set('bairro', v)}
-        className="sm:col-span-3"
-      />
-      <TextField
-        label="Cidade"
-        name="cidade"
-        value={values.cidade}
-        autoComplete="address-level2"
-        placeholder="São Paulo"
-        onChange={(v) => set('cidade', v)}
-        className="sm:col-span-4"
-      />
-      <SelectField
-        label="Estado (UF)"
-        name="estado"
-        value={values.estado}
-        options={UFS}
-        placeholder="UF"
-        onChange={(v) => set('estado', v)}
-        className="sm:col-span-2"
-      />
+      <div className="space-y-4 sm:grid sm:grid-cols-4 sm:gap-4 sm:space-y-0">
+        {/* CEP: campo curto (1 coluna de 4), com busca ViaCEP */}
+        <TextField
+          label="CEP"
+          name="cep"
+          value={values.cep}
+          error={errors.cep || (cepStatus === 'notFound' ? 'CEP não encontrado' : undefined)}
+          inputMode="numeric"
+          autoComplete="postal-code"
+          placeholder="00000-000"
+          onChange={(v) => (onCepChange ? onCepChange(v) : set('cep', v))}
+          onBlur={onCepBlur}
+          className="sm:col-span-1"
+        />
+        {/* Endereço (largo) + Número (estreito) na mesma linha */}
+        <TextField
+          label="Endereço (rua, avenida…)"
+          name="endereco"
+          value={values.endereco}
+          error={errors.endereco}
+          autoComplete="street-address"
+          placeholder="Ex.: Rua das Flores"
+          onChange={(v) => set('endereco', v)}
+          className="sm:col-span-3"
+        />
+        <TextField
+          label="Número"
+          name="numero"
+          value={values.numero}
+          error={errors.numero}
+          inputMode="numeric"
+          placeholder="123"
+          onChange={(v) => set('numero', v)}
+          className="sm:col-span-1"
+        />
+        {/* Complemento + Bairro na mesma linha */}
+        <TextField
+          label="Complemento"
+          name="complemento"
+          value={values.complemento}
+          placeholder="Apto, bloco…"
+          onChange={(v) => set('complemento', v)}
+          className="sm:col-span-1"
+        />
+        <TextField
+          label="Bairro"
+          name="bairro"
+          value={values.bairro}
+          placeholder="Centro"
+          onChange={(v) => set('bairro', v)}
+          className="sm:col-span-3"
+        />
+        {/* Cidade + Estado na mesma linha */}
+        <TextField
+          label="Cidade"
+          name="cidade"
+          value={values.cidade}
+          autoComplete="address-level2"
+          placeholder="São Paulo"
+          onChange={(v) => set('cidade', v)}
+          className="sm:col-span-3"
+        />
+        <SelectField
+          label="Estado (UF)"
+          name="estado"
+          value={values.estado}
+          options={UFS}
+          placeholder="UF"
+          onChange={(v) => set('estado', v)}
+          className="sm:col-span-1"
+        />
+      </div>
     </>
   )
 }

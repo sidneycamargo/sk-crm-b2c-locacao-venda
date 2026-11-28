@@ -1,6 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Plus, Search, X, Pin, ChevronDown, Inbox, CheckCircle2, Clock } from 'lucide-react'
+import {
+  Mail,
+  Phone,
+  Plus,
+  Search,
+  X,
+  Pin,
+  ChevronDown,
+  Inbox,
+  CheckCircle2,
+  Clock,
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
@@ -23,6 +34,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { cn } from '@/lib/utils'
 import { getDataProvider } from '@/lib/data'
 import { useRealtime } from '@/hooks/use-realtime'
+import { formatPhoneBR } from '@/lib/masks'
 import type { Contact } from '@/lib/data/types'
 
 /**
@@ -38,6 +50,24 @@ const FILTER_LABELS: Record<ContactFilter, string> = {
   all: 'Todos os contatos',
   Cliente: 'Somente clientes',
   Lead: 'Somente leads',
+}
+
+/** Primeiro telefone do contato (principal ou extra), exibido como WhatsApp na lista. */
+function firstPhone(contact: Contact): string {
+  return contact.phone || contact.extra_phones?.[0]?.value || ''
+}
+
+/** Primeiro e-mail do contato (principal ou extra). */
+function firstEmail(contact: Contact): string {
+  return contact.email || contact.extra_emails?.[0]?.value || ''
+}
+
+/** Formata o WhatsApp no padrão BR quando há número (o backend guarda só dígitos). */
+function formatWhatsApp(contact: Contact): string {
+  let digits = firstPhone(contact)
+  // normaliza números gravados com código do país (+55) para 10–11 dígitos
+  if (digits.length >= 12 && digits.startsWith('55')) digits = digits.slice(2)
+  return digits ? formatPhoneBR(digits) : '—'
 }
 
 export default function Contacts() {
@@ -228,6 +258,8 @@ export default function Contacts() {
             <TableRow>
               <TableHead>Nome</TableHead>
               <TableHead>Contato</TableHead>
+              <TableHead>WhatsApp</TableHead>
+              <TableHead>E-mail</TableHead>
               <TableHead>Tipo</TableHead>
               <TableHead>Origem</TableHead>
             </TableRow>
@@ -248,7 +280,10 @@ export default function Contacts() {
                   </div>
                 </TableCell>
                 <TableCell className="text-sm text-muted-foreground">
-                  {[contact.phone, contact.email].filter(Boolean).join(' · ') || '—'}
+                  {formatWhatsApp(contact)}
+                </TableCell>
+                <TableCell className="text-sm text-muted-foreground truncate max-w-[24ch]">
+                  {firstEmail(contact) || '—'}
                 </TableCell>
                 <TableCell>
                   <Badge
@@ -263,7 +298,7 @@ export default function Contacts() {
             ))}
             {filtered.length === 0 && (
               <TableRow>
-                <TableCell colSpan={4} className="py-8 text-center text-muted-foreground">
+                <TableCell colSpan={6} className="py-8 text-center text-muted-foreground">
                   <CheckCircle2 className="mx-auto mb-2 h-6 w-6 opacity-40" aria-hidden />
                   Nenhum contato encontrado para os filtros atuais.
                 </TableCell>
