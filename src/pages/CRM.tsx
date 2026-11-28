@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import { Calendar, Filter, MoreHorizontal, Plus, Search, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -22,6 +22,7 @@ import {
   type DealStage,
   type PipelineWithStages,
 } from '@/lib/crm/pipelines-service'
+import { PipelinesModal } from '@/components/crm/PipelinesModal'
 
 const PIPELINE_STORAGE_KEY = 'crm-selected-pipeline-id'
 
@@ -103,7 +104,10 @@ interface DisplayStage {
 export default function CRM() {
   const { settings } = useAppearance()
   const { user } = useAuth()
-  const navigate = useNavigate()
+  // O item "Pipelines e túneis de vendas" (seletor ou menu da topbar) abre o
+  // modal de gestão em cima do kanban, via ?pipelines=1.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const pipelinesModalOpen = searchParams.get('pipelines') === '1'
   const [cards] = useState(initialCards)
   const [tab, setTab] = useState<(typeof TABS)[number]>('Kanban')
   const [search, setSearch] = useState('')
@@ -231,7 +235,7 @@ export default function CRM() {
               )}
               <DropdownMenuSeparator />
               <DropdownMenuItem
-                onSelect={() => navigate('/crm/pipelines')}
+                onSelect={() => setSearchParams({ pipelines: '1' })}
                 className="border border-primary/60 bg-primary/10 font-medium text-primary focus:bg-primary/20 focus:text-primary"
               >
                 Pipelines e túneis de vendas
@@ -381,6 +385,12 @@ export default function CRM() {
           )
         })}
       </div>
+
+      {/* Gestão de pipelines em modal sobre o kanban (Bitrix24). */}
+      <PipelinesModal
+        open={pipelinesModalOpen}
+        onOpenChange={(open) => setSearchParams(open ? { pipelines: '1' } : {})}
+      />
     </div>
   )
 }

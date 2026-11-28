@@ -118,7 +118,8 @@ export const TOPBAR_MENUS: Record<SectionId, TopbarItem[]> = {
       to: '/crm',
       children: [
         { label: 'Abrir Negócios', to: '/crm' },
-        { label: 'Pipelines e túneis de vendas', to: '/crm/pipelines' },
+        // Abre o modal de gestão de pipelines sobre a tela de Negócios.
+        { label: 'Pipelines e túneis de vendas', to: '/crm?pipelines=1' },
       ],
     },
     {

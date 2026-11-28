@@ -15,7 +15,6 @@ import ComingSoon from '@/pages/ComingSoon'
 import Contacts from '@/pages/Contacts'
 import ContactForm from '@/pages/ContactForm'
 import CRM from '@/pages/CRM'
-import Pipelines from '@/pages/Pipelines'
 import Chat from '@/pages/Chat'
 import CashFlow from '@/pages/CashFlow'
 import Tasks from '@/pages/Tasks'
@@ -125,14 +124,8 @@ function RoutesInner() {
           </RequireAuth>
         }
       />
-      <Route
-        path="/crm/pipelines"
-        element={
-          <RequireAuth>
-            <Pipelines />
-          </RequireAuth>
-        }
-      />
+      {/* A gestão de pipelines virou modal sobre /crm (?pipelines=1). */}
+      <Route path="/crm/pipelines" element={<Navigate to="/crm?pipelines=1" replace />} />
       <Route path="/negocios" element={<Navigate to="/crm" replace />} />
       <Route
         path="/contatos"
