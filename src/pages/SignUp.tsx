@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Building2 } from 'lucide-react'
 import { extractFieldErrors } from '@/lib/pocketbase/errors'
+import { PasswordInput } from '@/components/PasswordInput'
 
 export default function SignUp() {
   const [formData, setFormData] = useState({
@@ -82,9 +83,11 @@ export default function SignUp() {
               </div>
             )}
             <div className="space-y-2">
-              <Label>Nome da Empresa</Label>
+              <Label htmlFor="signup-company">Nome da Empresa</Label>
               <Input
+                id="signup-company"
                 name="companyName"
+                autoComplete="organization"
                 value={formData.companyName}
                 onChange={handleChange}
                 required
@@ -94,17 +97,26 @@ export default function SignUp() {
               )}
             </div>
             <div className="space-y-2">
-              <Label>Seu Nome Completo</Label>
-              <Input name="fullName" value={formData.fullName} onChange={handleChange} required />
+              <Label htmlFor="signup-name">Seu Nome Completo</Label>
+              <Input
+                id="signup-name"
+                name="fullName"
+                value={formData.fullName}
+                onChange={handleChange}
+                required
+                autoComplete="name"
+              />
               {fieldErrors.fullName && (
                 <p className="text-xs text-red-500">{fieldErrors.fullName}</p>
               )}
             </div>
             <div className="space-y-2">
-              <Label>Email</Label>
+              <Label htmlFor="signup-email">Email</Label>
               <Input
+                id="signup-email"
                 type="email"
                 name="email"
+                autoComplete="email"
                 value={formData.email}
                 onChange={handleChange}
                 required
@@ -113,26 +125,28 @@ export default function SignUp() {
               {fieldErrors.email && <p className="text-xs text-red-500">{fieldErrors.email}</p>}
             </div>
             <div className="space-y-2">
-              <Label>Senha</Label>
-              <Input
-                type="password"
+              <Label htmlFor="signup-password">Senha</Label>
+              <PasswordInput
+                id="signup-password"
                 name="password"
                 value={formData.password}
                 onChange={handleChange}
                 required
+                autoComplete="new-password"
               />
               {fieldErrors.password && (
                 <p className="text-xs text-red-500">{fieldErrors.password}</p>
               )}
             </div>
             <div className="space-y-2">
-              <Label>Confirmar Senha</Label>
-              <Input
-                type="password"
+              <Label htmlFor="signup-confirm-password">Confirmar Senha</Label>
+              <PasswordInput
+                id="signup-confirm-password"
                 name="confirmPassword"
                 value={formData.confirmPassword}
                 onChange={handleChange}
                 required
+                autoComplete="new-password"
               />
               {fieldErrors.confirmPassword && (
                 <p className="text-xs text-red-500">{fieldErrors.confirmPassword}</p>
