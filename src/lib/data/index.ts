@@ -1,20 +1,24 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js'
+import { ApiDataProvider } from './api-provider'
 import { PocketBaseDataProvider } from './pocketbase-provider'
 import { SupabaseDataProvider } from './supabase-provider'
 import type { DataProviderContract } from './types'
 
 export * from './types'
 
-export type BackendProvider = 'pocketbase' | 'supabase'
+export type BackendProvider = 'pocketbase' | 'supabase' | 'api'
 
 /**
  * Provedor selecionado pela variável de ambiente VITE_BACKEND_PROVIDER:
  *   - 'pocketbase' (padrão): comportamento atual, sem mudanças.
  *   - 'supabase': usa VITE_SUPABASE_URL + VITE_SUPABASE_ANON_KEY.
+ *   - 'api': backend próprio (pasta /server, MySQL ou PostgreSQL) em VITE_API_URL.
  */
 export function getBackendProvider(): BackendProvider {
   const raw = (import.meta.env.VITE_BACKEND_PROVIDER ?? 'pocketbase').toLowerCase()
-  return raw === 'supabase' ? 'supabase' : 'pocketbase'
+  if (raw === 'supabase') return 'supabase'
+  if (raw === 'api') return 'api'
+  return 'pocketbase'
 }
 
 let supabaseClient: SupabaseClient | null = null
@@ -48,10 +52,13 @@ let dataProvider: DataProviderContract | null = null
  */
 export function getDataProvider(): DataProviderContract {
   if (!dataProvider) {
+    const backend = getBackendProvider()
     dataProvider =
-      getBackendProvider() === 'supabase'
-        ? new SupabaseDataProvider(getSupabaseClient())
-        : new PocketBaseDataProvider()
+      backend === 'api'
+        ? new ApiDataProvider()
+        : backend === 'supabase'
+          ? new SupabaseDataProvider(getSupabaseClient())
+          : new PocketBaseDataProvider()
   }
   return dataProvider
 }

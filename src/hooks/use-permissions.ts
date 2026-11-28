@@ -48,6 +48,19 @@ export function usePermissions(): Permissions & { loading: boolean } {
       return
     }
 
+    if (getBackendProvider() === 'api') {
+      // O backend próprio já devolve as permissões da role em /api/auth/me.
+      const perms = (user as { permissions?: Partial<Permissions> }).permissions
+      setRoleRecord({
+        can_view_cash_flow: perms?.canViewCashFlow === true,
+        can_manage_cash_flow: perms?.canManageCashFlow === true,
+      })
+      setLoading(false)
+      return () => {
+        active = false
+      }
+    }
+
     if (getBackendProvider() === 'pocketbase' && user.role) {
       pb.collection('roles')
         .getOne(user.role as string)

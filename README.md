@@ -129,3 +129,8 @@ npm run build
 ```
 
 Os arquivos otimizados serão gerados na pasta `dist/` e estarão prontos para deploy.
+
+## 🗄️ Backend (MySQL / PostgreSQL)
+
+O projeto inclui um backend próprio em [`server/`](server/README.md). Para usá-lo, defina no
+`.env.local`: `VITE_BACKEND_PROVIDER=api` e `VITE_API_URL=http://localhost:3001`.

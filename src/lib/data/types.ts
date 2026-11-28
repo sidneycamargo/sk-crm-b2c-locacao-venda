@@ -114,7 +114,7 @@ export interface UnsubscribeFn {
  * A autenticação tem contrato próprio em AuthProviderContract.
  */
 export interface DataProviderContract {
-  readonly provider: 'pocketbase' | 'supabase'
+  readonly provider: 'pocketbase' | 'supabase' | 'api'
 
   listContacts(options?: ListOptions): Promise<ListResult<Contact>>
   getContact(id: string): Promise<Contact>
