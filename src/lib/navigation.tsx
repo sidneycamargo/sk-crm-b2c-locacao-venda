@@ -113,7 +113,14 @@ export const TOPBAR_MENUS: Record<SectionId, TopbarItem[]> = {
   ],
   // Seção CRM: exatamente como no print enviado pelo usuário.
   crm: [
-    { label: 'Negócios', to: '/crm', children: [{ label: 'Abrir Negócios', to: '/crm' }] },
+    {
+      label: 'Negócios',
+      to: '/crm',
+      children: [
+        { label: 'Abrir Negócios', to: '/crm' },
+        { label: 'Pipelines e túneis de vendas', to: '/crm/pipelines' },
+      ],
+    },
     {
       label: 'Inventário',
       to: COMING_SOON_ROUTE,

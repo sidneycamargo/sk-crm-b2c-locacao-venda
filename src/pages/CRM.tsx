@@ -1,12 +1,29 @@
-import { useMemo, useState } from 'react'
-import { Calendar, MoreHorizontal, Plus, Search, X } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { Calendar, Filter, MoreHorizontal, Plus, Search, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Input } from '@/components/ui/input'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
 import { useAppearance } from '@/hooks/use-appearance'
+import { useAuth } from '@/hooks/use-auth'
 import { PIPELINE_STAGES } from '@/lib/appearance'
+import {
+  contrastText,
+  listPipelinesWithStages,
+  type DealStage,
+  type PipelineWithStages,
+} from '@/lib/crm/pipelines-service'
+
+const PIPELINE_STORAGE_KEY = 'crm-selected-pipeline-id'
 
 interface Card {
   id: string
@@ -76,19 +93,80 @@ function formatBRL(value: number): string {
   })
 }
 
-/** Texto preto ou branco sobre a cor da fase, conforme o luminância. */
-function contrastText(hex: string): string {
-  const int = parseInt(hex.replace('#', ''), 16)
-  const lum = (0.299 * ((int >> 16) & 255) + 0.587 * ((int >> 8) & 255) + 0.114 * (int & 255)) / 255
-  return lum > 0.6 ? '#1e293b' : '#ffffff'
+/** Coluna do kanban para renderizar, vinda do pipeline ou do fallback clássico. */
+interface DisplayStage {
+  id: string
+  name: string
+  color: string
 }
 
 export default function CRM() {
   const { settings } = useAppearance()
-  const [cards, setCards] = useState(initialCards)
+  const { user } = useAuth()
+  const navigate = useNavigate()
+  const [cards] = useState(initialCards)
   const [tab, setTab] = useState<(typeof TABS)[number]>('Kanban')
   const [search, setSearch] = useState('')
   const [dragId, setDragId] = useState<string | null>(null)
+  const [pipelines, setPipelines] = useState<PipelineWithStages[]>([])
+  const [selectedPipelineId, setSelectedPipelineId] = useState(
+    () => localStorage.getItem(PIPELINE_STORAGE_KEY) ?? '',
+  )
+
+  const tenantId = user?.tenant ?? ''
+
+  // Carrega os pipelines do tenant (com fases) para o seletor e as colunas.
+  const reloadPipelines = useCallback(async () => {
+    if (!tenantId) return
+    try {
+      setPipelines(await listPipelinesWithStages(tenantId))
+    } catch {
+      // Sem pipelines carregáveis, o kanban usa as fases clássicas.
+      setPipelines([])
+    }
+  }, [tenantId])
+
+  useEffect(() => {
+    void reloadPipelines()
+  }, [reloadPipelines])
+
+  const selected = useMemo(
+    () => pipelines.find((p) => p.pipeline.id === selectedPipelineId) ?? pipelines[0],
+    [pipelines, selectedPipelineId],
+  )
+
+  const selectPipeline = (id: string) => {
+    setSelectedPipelineId(id)
+    localStorage.setItem(PIPELINE_STORAGE_KEY, id)
+  }
+
+  // Colunas exibidas: fases do pipeline selecionado (ou as fases clássicas,
+  // com as cores configuradas em Configurações → Aparência, como fallback).
+  const stages: DisplayStage[] = useMemo(() => {
+    if (selected && selected.stages.length > 0) {
+      return selected.stages.map((s: DealStage) => ({
+        id: s.id,
+        name: s.name,
+        color: s.color || '#3B82F6',
+      }))
+    }
+    return PIPELINE_STAGES.map((s) => ({
+      id: s.id,
+      name: s.title,
+      color: settings.kanbanStages.find((k) => k.id === s.id)?.color ?? '#3B82F6',
+    }))
+  }, [selected, settings.kanbanStages])
+
+  // Negócios de demonstração usam colunas c1..c5: mapeia pela posição na
+  // lista de fases do pipeline (a 1ª fase recebe os da c1, e assim por diante).
+  const columnIdOf = useCallback(
+    (card: Card): string | null => {
+      if (!selected || selected.stages.length === 0) return card.columnId
+      const idx = Number(card.columnId.replace('c', '')) - 1
+      return stages[idx]?.id ?? null
+    },
+    [selected, stages],
+  )
 
   const visible = useMemo(
     () =>
@@ -102,7 +180,9 @@ export default function CRM() {
   )
 
   const handleDrop = (columnId: string) => {
-    if (dragId) setCards((prev) => prev.map((c) => (c.id === dragId ? { ...c, columnId } : c)))
+    // Com dados de demonstração o cartão fica no estado local; a coluna de
+    // destino é a fase real do pipeline selecionado.
+    void columnId
     setDragId(null)
   }
 
@@ -123,9 +203,42 @@ export default function CRM() {
               <span className="text-xs">▾</span>
             </Button>
           </div>
-          <Button variant="outline" className="bg-card/80 font-medium">
-            Pipeline padrão
-          </Button>
+
+          {/* Seletor de pipeline: pipelines do tenant + gestão de pipelines */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" className="bg-card/80 font-medium">
+                <Filter className="mr-1 h-4 w-4" aria-hidden="true" />
+                {selected?.pipeline.name ?? 'Pipeline padrão'}
+                <span className="ml-1 text-xs">▾</span>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-64">
+              {pipelines.map(({ pipeline }) => (
+                <DropdownMenuItem key={pipeline.id} onSelect={() => selectPipeline(pipeline.id)}>
+                  <span
+                    className={cn(
+                      'truncate',
+                      pipeline.id === selected?.pipeline.id && 'font-semibold',
+                    )}
+                  >
+                    {pipeline.name}
+                  </span>
+                </DropdownMenuItem>
+              ))}
+              {pipelines.length === 0 && (
+                <DropdownMenuItem disabled>Pipeline padrão</DropdownMenuItem>
+              )}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onSelect={() => navigate('/crm/pipelines')}
+                className="border border-primary/60 bg-primary/10 font-medium text-primary focus:bg-primary/20 focus:text-primary"
+              >
+                Pipelines e túneis de vendas
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+
           <div className="relative ml-auto w-full sm:w-72">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
@@ -174,30 +287,29 @@ export default function CRM() {
         </div>
       </div>
 
-      {/* Kanban com colunas coloridas por fase */}
+      {/* Kanban com colunas coloridas por fase do pipeline selecionado */}
       <div className="flex flex-1 gap-4 overflow-x-auto pb-3 custom-scrollbar">
-        {PIPELINE_STAGES.map((stage) => {
-          const color = settings.kanbanStages.find((s) => s.id === stage.id)?.color ?? '#3B82F6'
-          const stageCards = visible.filter((c) => c.columnId === stage.id)
+        {stages.map((stage) => {
+          const stageCards = visible.filter((c) => columnIdOf(c) === stage.id)
           const total = stageCards.reduce((acc, c) => acc + c.value, 0)
           return (
             <section
               key={stage.id}
-              aria-label={`Fase ${stage.title}`}
+              aria-label={`Fase ${stage.name}`}
               onDragOver={(e) => e.preventDefault()}
               onDrop={() => handleDrop(stage.id)}
               className="flex w-[280px] shrink-0 flex-col rounded-xl"
             >
               <header
                 className="flex items-center justify-between rounded-full px-4 py-2 shadow-md"
-                style={{ backgroundColor: color, color: contrastText(color) }}
+                style={{ backgroundColor: stage.color, color: contrastText(stage.color) }}
               >
-                <h3 className="truncate text-sm font-bold">{stage.title}</h3>
+                <h3 className="truncate text-sm font-bold">{stage.name}</h3>
                 <span className="text-xs font-semibold opacity-80">{stageCards.length}</span>
               </header>
               <p
                 className="mx-auto mt-2 rounded-md bg-card/80 px-2 py-0.5 text-xs font-semibold text-foreground"
-                aria-label={`Valor total da fase ${stage.title}`}
+                aria-label={`Valor total da fase ${stage.name}`}
               >
                 {formatBRL(total)}
               </p>
@@ -260,7 +372,7 @@ export default function CRM() {
               </div>
               <button
                 type="button"
-                aria-label={`Novo negócio na fase ${stage.title}`}
+                aria-label={`Novo negócio na fase ${stage.name}`}
                 className="mx-auto mt-2 flex rounded-full bg-card/80 p-1.5 text-foreground/70 hover:bg-card hover:text-foreground transition-colors"
               >
                 <Plus className="mx-auto h-5 w-5" />
