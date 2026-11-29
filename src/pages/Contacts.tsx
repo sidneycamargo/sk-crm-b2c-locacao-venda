@@ -172,16 +172,20 @@ export default function Contacts() {
 
   return (
     <div className="flex flex-col gap-4 animate-fade-in">
-      <TitleBar title="Clientes" icon={<Users className="h-5 w-5" aria-hidden="true" />} />
+      <TitleBar
+        title="Clientes"
+        icon={<Users className="h-5 w-5" aria-hidden="true" />}
+        actions={
+          <Button asChild className="bg-green-600 text-white hover:bg-green-700">
+            <Link to="/contatos/novo">
+              <Plus className="mr-1 h-4 w-4" aria-hidden="true" /> Criar
+            </Link>
+          </Button>
+        }
+      />
 
-      {/* Barra de ações: Criar (verde), busca por qualquer campo e page size */}
+      {/* Barra de ações: busca por qualquer campo e page size */}
       <div className="flex flex-wrap items-center gap-3">
-        <Button asChild className="bg-green-600 text-white hover:bg-green-700">
-          <Link to="/contatos/novo">
-            <Plus className="mr-1 h-4 w-4" aria-hidden="true" /> Criar
-          </Link>
-        </Button>
-
         <div className="relative w-full sm:w-72">
           <Search
             className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
