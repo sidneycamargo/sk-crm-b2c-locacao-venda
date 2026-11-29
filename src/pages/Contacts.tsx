@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import {
   Building2,
   ChevronLeft,
@@ -81,6 +81,7 @@ function escapeFilter(v: string) {
 export default function Contacts() {
   const { user } = useAuth()
   const { toast } = useToast()
+  const navigate = useNavigate()
   const dataProvider = getDataProvider()
   const isPocketBase = getBackendProvider() === 'pocketbase'
 
@@ -157,6 +158,15 @@ export default function Contacts() {
 
   const refresh = () => void load()
 
+  // X vermelho: fecha a consulta voltando para a tela anterior; sem histórico, vai para a home.
+  const handleClose = useCallback(() => {
+    if (window.history.length > 1) {
+      navigate(-1)
+    } else {
+      navigate('/')
+    }
+  }, [navigate])
+
   const totalPages = Math.max(1, Math.ceil(total / pageSize))
   const rangeStart = total === 0 ? 0 : (page - 1) * pageSize + 1
   const rangeEnd = Math.min(total, page * pageSize)
@@ -175,17 +185,17 @@ export default function Contacts() {
       <TitleBar
         title="Clientes"
         icon={<Users className="h-5 w-5" aria-hidden="true" />}
-        actions={
-          <Button asChild className="bg-green-600 text-white hover:bg-green-700">
-            <Link to="/contatos/novo">
-              <Plus className="mr-1 h-4 w-4" aria-hidden="true" /> Criar
-            </Link>
-          </Button>
-        }
+        onClose={handleClose}
+        closeLabel="Fechar consulta de clientes"
       />
 
-      {/* Barra de ações: busca por qualquer campo e page size */}
+      {/* Barra de ações: criar, busca por qualquer campo e page size */}
       <div className="flex flex-wrap items-center gap-3">
+        <Button asChild className="bg-green-600 text-white hover:bg-green-700">
+          <Link to="/contatos/novo">
+            <Plus className="mr-1 h-4 w-4" aria-hidden="true" /> Criar
+          </Link>
+        </Button>
         <div className="relative w-full sm:w-72">
           <Search
             className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
