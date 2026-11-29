@@ -158,13 +158,9 @@ export default function Contacts() {
 
   const refresh = () => void load()
 
-  // X vermelho: fecha a consulta voltando para a tela anterior; sem histórico, vai para a home.
+  // X vermelho: fecha a consulta de clientes e abre o kanban de negócios.
   const handleClose = useCallback(() => {
-    if (window.history.length > 1) {
-      navigate(-1)
-    } else {
-      navigate('/')
-    }
+    navigate('/crm')
   }, [navigate])
 
   const totalPages = Math.max(1, Math.ceil(total / pageSize))
