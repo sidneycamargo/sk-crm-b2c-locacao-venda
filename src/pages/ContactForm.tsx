@@ -382,7 +382,8 @@ export default function ContactForm() {
 
   return (
     <div className="min-h-dvh bg-muted/30">
-      <div className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
+      {/* Largura e margens vêm do <main> do Layout (max-w-7xl), igual ao header. */}
+      <div className="w-full">
         <div className="mb-6 flex items-start gap-3">
           <TitleBar
             title={editingContact ? 'Editar cliente' : 'Novo cliente'}
