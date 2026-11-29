@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { useQueryClient } from '@tanstack/react-query'
 import {
   Building2,
   ChevronLeft,
@@ -82,7 +81,6 @@ function escapeFilter(v: string) {
 export default function Contacts() {
   const { user } = useAuth()
   const { toast } = useToast()
-  const queryClient = useQueryClient()
   const dataProvider = getDataProvider()
   const isPocketBase = getBackendProvider() === 'pocketbase'
 
@@ -163,16 +161,14 @@ export default function Contacts() {
   const rangeStart = total === 0 ? 0 : (page - 1) * pageSize + 1
   const rangeEnd = Math.min(total, page * pageSize)
 
-  const handleDeleted = useCallback(
-    (record: { id?: string; softDeleted?: string }) => {
-      const removedId = record.id ?? record.softDeleted
-      if (!removedId) return
-      setItems((prev) => prev.filter((c) => c.id !== removedId))
-      setTotal((prev) => Math.max(0, prev - 1))
-      void queryClient.invalidateQueries({ queryKey: ['contact', record.id] })
-    },
-    [queryClient],
-  )
+  // Remove o registro excluído da lista local (a tela carrega direto do
+  // PocketBase, sem cache de react-query — o provider não estava montado).
+  const handleDeleted = useCallback((record: { id?: string; softDeleted?: string }) => {
+    const removedId = record.id ?? record.softDeleted
+    if (!removedId) return
+    setItems((prev) => prev.filter((c) => c.id !== removedId))
+    setTotal((prev) => Math.max(0, prev - 1))
+  }, [])
 
   return (
     <div className="flex flex-col gap-4 animate-fade-in">

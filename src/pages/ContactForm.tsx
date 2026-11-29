@@ -1,5 +1,5 @@
-import { useMemo, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Loader2, Mail, MapPin, Phone, Save, ShoppingBag, UserRound } from 'lucide-react'
@@ -66,6 +66,9 @@ export default function ContactForm() {
   const cpfFieldRef = useRef<HTMLInputElement | null>(null)
   /** contato existente carregado via "Sim, buscar" — salvar faz update, não create */
   const [editingContact, setEditingContact] = useState<Contact | null>(null)
+
+  const [searchParams, setSearchParams] = useSearchParams()
+  const editId = searchParams.get('id')
 
   const {
     handleSubmit,
@@ -206,6 +209,30 @@ export default function ContactForm() {
   const onFetchDuplicate =
     dupState.status === 'found' ? () => void fillFromDuplicate(dupState.contactId) : undefined
   // (contactId só existe quando status === 'found' — união discriminada do hook)
+
+  // Rota de edição (/contatos/novo?id=...): carrega o contato e preenche o form.
+  const loadEditContact = useCallback(
+    async (contactId: string) => {
+      try {
+        await fillFromDuplicate(contactId)
+      } catch {
+        toast({
+          variant: 'destructive',
+          title: 'Erro ao abrir cliente',
+          description: 'Não foi possível carregar os dados. Tente novamente pela lista.',
+        })
+        setSearchParams({}, { replace: true })
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [provider, setSearchParams, toast],
+  )
+
+  useEffect(() => {
+    if (editId) void loadEditContact(editId)
+    // roda só quando o id da URL muda (evita recarregar a cada render)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editId])
 
   const onInvalid = (formErrors: typeof errors) => {
     const collected: Record<string, string> = {}
