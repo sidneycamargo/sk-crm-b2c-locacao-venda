@@ -382,10 +382,12 @@ export default function ContactForm() {
 
   return (
     <div className="min-h-dvh bg-muted/30">
-      {/* Largura e margens vêm do <main> do Layout (max-w-7xl), igual ao header. */}
+      {/* Largura e margens vêm do <main> do Layout (max-w-7xl), igual ao header.
+          A TitleBar é a exceção: fullBleed leva a barra até a borda da janela. */}
       <div className="w-full">
         <div className="mb-6 flex items-start gap-3">
           <TitleBar
+            fullBleed
             title={editingContact ? 'Editar cliente' : 'Novo cliente'}
             description="Preencha os dados do contato — você pode voltar e editar depois."
             icon={<UserRound className="h-5 w-5" aria-hidden="true" />}

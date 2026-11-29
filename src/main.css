@@ -118,6 +118,24 @@
 }
 
 @layer utilities {
+  /*
+   * Escape hatch de largura para elementos que devem atravessar o contêiner
+   * de conteúdo (<main> com mx-auto max-w-7xl px-4 py-6) e chegar até a borda
+   * da área visível ao lado da sidebar.
+   *
+   * Requer que o <main> do Layout seja um container query (container-type:
+   * inline-size): a largura de 100cqw é a da área do conteúdo JÁ DESCONTADA a
+   * sidebar (lg:pl-60), então a barra cobre exatamente essa área, nem passa
+   * por baixo da sidebar nem deixa vão antes dela.
+   *
+   * As margens negativas cancelam a sobra lateral do max-w-7xl e o px-4/px-6
+   * do contêiner; o elemento que usa a classe fornece o padding interno dele.
+   */
+  .full-bleed {
+    width: 100cqw;
+    margin-inline: calc(50% - 50cqw);
+  }
+
   @keyframes fade-in {
     from {
       opacity: 0;

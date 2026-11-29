@@ -14,6 +14,11 @@ interface TitleBarProps {
   closeLabel?: string
   /** Ações extras alinhadas à direita, antes do botão X (ex.: botão Criar). */
   actions?: React.ReactNode
+  /**
+   * Extensão da barra: "content" (padrão) respeita o recuo do contêiner do
+   * Layout; "edge" vai de borda a borda da área visível ao lado da sidebar.
+   */
+  fullBleed?: boolean
   className?: string
   children?: React.ReactNode
 }
@@ -22,6 +27,12 @@ interface TitleBarProps {
  * Barra de título padrão dos cadastros, consultas e modais (pedido do
  * usuário): faixa em tom azul claro no início da tela, título destacado à
  * esquerda e ações (com o X vermelho) justificadas à direita.
+ *
+ * Com `fullBleed`, a barra escapa do contêiner mx-auto max-w-7xl do Layout
+ * (classe utilitária `.full-bleed` em main.css, que exige o <main> como
+ * container query) e cobre a largura toda — o padding interno px-4 sm:px-6,
+ * que antes vinha do contêiner, passa a ser da própria barra, para o título
+ * e o X vermelho não colarem nas bordas da janela.
  */
 export function TitleBar({
   title,
@@ -30,6 +41,7 @@ export function TitleBar({
   icon,
   closeLabel,
   actions,
+  fullBleed = false,
   className,
   children,
 }: TitleBarProps) {
@@ -37,6 +49,7 @@ export function TitleBar({
     <div
       className={cn(
         'flex items-center justify-between gap-3 rounded-lg border border-sky-200 bg-sky-100 px-4 py-3 dark:border-sky-900 dark:bg-sky-950/60',
+        fullBleed && 'full-bleed rounded-none border-x-0 px-4 sm:px-6 shadow-sm',
         className,
       )}
     >
