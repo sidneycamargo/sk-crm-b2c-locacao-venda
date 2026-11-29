@@ -358,19 +358,19 @@ function ContactRow({ contact, onDeleted, onRequestDelete }: ContactRowProps) {
       <TableCell className="text-sm">{contact.cidade || '—'}</TableCell>
       <TableCell className="text-right">
         <div className="flex items-center justify-end gap-1">
-          <Button asChild variant="ghost" size="sm" className="h-8 text-primary">
+          <Button asChild variant="ghost" size="icon" className="h-8 w-8 text-primary">
             <Link to={`/contatos/novo?id=${contact.id}`} aria-label={`Editar ${contact.name}`}>
-              <Pencil className="mr-1 h-3.5 w-3.5" aria-hidden="true" /> Editar
+              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
           </Button>
           <Button
             variant="ghost"
-            size="sm"
-            className="h-8 text-destructive hover:text-destructive"
+            size="icon"
+            className="h-8 w-8 text-destructive hover:text-destructive"
             onClick={() => onRequestDelete(contact)}
             aria-label={`Excluir ${contact.name}`}
           >
-            <Trash2 className="mr-1 h-3.5 w-3.5" aria-hidden="true" /> Excluir
+            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
           </Button>
         </div>
       </TableCell>

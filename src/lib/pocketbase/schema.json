@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-29T03:17:15.392Z",
+  "generatedAt": "2026-11-29T03:36:13.633Z",
   "collections": [
     {
       "name": "users",
@@ -998,6 +998,156 @@
         }
       ],
       "indexes": ["CREATE INDEX idx_audit_log_tenant ON audit_log (tenant, created)"]
+    },
+    {
+      "name": "contracts",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && tenant = @request.auth.tenant && deleted != true",
+        "view": "@request.auth.id != '' && tenant = @request.auth.tenant && deleted != true",
+        "create": "@request.auth.id != '' && tenant = @request.auth.tenant",
+        "update": "@request.auth.id != '' && tenant = @request.auth.tenant",
+        "delete": null
+      },
+      "fields": [
+        {
+          "name": "tenant",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "tenants"
+        },
+        {
+          "name": "numero",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ano",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "situacao",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "cliente",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "contacts"
+        },
+        {
+          "name": "telefone",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "data",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "data_instalacao",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "data_devolucao",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "diarias",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "valor_diaria",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "total",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "recibo",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "numero_recibo",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "observacao",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created_by",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "updated_by",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "deleted",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "deleted_by",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "deleted_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_contracts_tenant ON contracts (tenant, numero, ano)"]
     }
   ]
 }
