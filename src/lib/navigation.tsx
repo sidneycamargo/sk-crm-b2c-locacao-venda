@@ -128,14 +128,8 @@ export const TOPBAR_MENUS: Record<SectionId, TopbarItem[]> = {
       to: COMING_SOON_ROUTE,
       children: [{ label: 'Em breve', to: COMING_SOON_ROUTE }],
     },
-    {
-      label: 'Clientes',
-      to: '/contatos',
-      children: [
-        { label: 'Contatos', to: '/contatos' },
-        { label: 'Novo contato', to: '/contatos/novo' },
-      ],
-    },
+    // Link direto (sem submenu): abre a consulta de contatos com um clique.
+    { label: 'Clientes', to: '/contatos' },
     {
       label: 'Vendas',
       to: COMING_SOON_ROUTE,

@@ -138,26 +138,30 @@ export function PipelinesModal({ open, onOpenChange }: PipelinesModalProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       {/* Botão de fechar padrão do Dialog oculto — usamos o X vermelho abaixo. */}
+      {/* container-inline-size: o cqw do .full-bleed resolve contra o modal, não contra a janela. */}
       <DialogContent
-        className="max-w-6xl gap-0 overflow-hidden p-0 [&>button]:hidden"
+        className="container-inline-size max-w-6xl gap-0 overflow-hidden p-0 [&>button]:hidden"
         aria-busy={busy}
       >
-        <div className="max-h-[calc(100dvh-6rem)] overflow-y-auto p-6 custom-scrollbar">
-          <DialogDescription className="sr-only">
-            Gerencie os pipelines e as fases do funil de vendas. Feche com o botão vermelho ou
-            pressionando Escape.
-          </DialogDescription>
+        <DialogDescription className="sr-only">
+          Gerencie os pipelines e as fases do funil de vendas. Feche com o botão vermelho ou
+          pressionando Escape.
+        </DialogDescription>
 
-          <DialogTitle asChild>
-            <TitleBar
-              title="Pipelines e túneis de vendas: negócios"
-              description="Gerencie os funis e as fases do funil de vendas."
-              icon={<TrendingUp className="h-5 w-5" aria-hidden="true" />}
-              onClose={() => onOpenChange(false)}
-            />
-          </DialogTitle>
+        {/* Barra de título colada no topo do modal, de borda a borda (sem margem superior). */}
+        <DialogTitle asChild>
+          <TitleBar
+            fullBleed
+            className="mt-0"
+            title="Pipelines e túneis de vendas: negócios"
+            description="Gerencie os funis e as fases do funil de vendas."
+            icon={<TrendingUp className="h-5 w-5" aria-hidden="true" />}
+            onClose={() => onOpenChange(false)}
+          />
+        </DialogTitle>
 
-          <div className="mt-4 flex flex-wrap items-center gap-2">
+        <div className="max-h-[calc(100dvh-10rem)] overflow-y-auto p-6 custom-scrollbar">
+          <div className="flex flex-wrap items-center gap-2">
             <div className="ml-auto flex items-center gap-2">
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>

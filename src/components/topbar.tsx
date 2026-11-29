@@ -178,7 +178,19 @@ export function Topbar({
               <div className="flex items-center gap-1">
                 {shown.map((item) => {
                   const active = activeItem?.to === item.to
-                  // Todo item abre dropdown com seus sub-itens (navegáveis).
+                  // Item sem sub-itens (ex.: Clientes) é link direto; os demais abrem dropdown.
+                  if (!item.children || item.children.length === 0) {
+                    return (
+                      <Link
+                        key={item.label}
+                        to={item.to}
+                        className={triggerClass(active)}
+                        aria-current={active ? 'page' : undefined}
+                      >
+                        {item.label}
+                      </Link>
+                    )
+                  }
                   return <SectionMenuDropdown key={item.label} item={item} active={active} />
                 })}
                 {showHost && (
