@@ -69,7 +69,14 @@ function SectionMenuDropdown({ item, active }: { item: TopbarItem; active: boole
   )
 }
 
-export function Topbar({ onToggleSidebar }: { onToggleSidebar: () => void }) {
+export function Topbar({
+  onToggleSidebar,
+  sidebarCollapsed = false,
+}: {
+  onToggleSidebar: () => void
+  /** Sidebar recolhida (só ícones): a coluna do logo acompanha a largura w-16. */
+  sidebarCollapsed?: boolean
+}) {
   const { user, signOut } = useAuth()
   const { settings, toggleTheme } = useAppearance()
   const { canViewCashFlow } = usePermissions()
@@ -145,10 +152,21 @@ export function Topbar({ onToggleSidebar }: { onToggleSidebar: () => void }) {
       {/* Logo na mesma coluna (240px) da sidebar, na mesma altura da barra */}
       <Link
         to="/"
-        className="hidden sm:flex items-center gap-2 font-bold shrink-0 lg:w-60 px-4 lg:border-r lg:border-sidebar-border text-sidebar-foreground"
+        className={`hidden sm:flex items-center gap-2 font-bold shrink-0 px-4 lg:border-r lg:border-sidebar-border text-sidebar-foreground ${
+          sidebarCollapsed ? 'lg:w-16 lg:justify-center lg:px-0' : 'lg:w-60'
+        }`}
         aria-label="Início — B2C CRM"
       >
-        <span className="text-base tracking-tight">B2C CRM</span>
+        {sidebarCollapsed ? (
+          <>
+            <span aria-hidden="true" className="hidden text-base tracking-tight lg:inline">
+              B2C
+            </span>
+            <span className="text-base tracking-tight lg:sr-only">B2C CRM</span>
+          </>
+        ) : (
+          <span className="text-base tracking-tight">B2C CRM</span>
+        )}
       </Link>
 
       {/* Área de conteúdo: mesma largura/margem do <main> para alinhar com as telas */}

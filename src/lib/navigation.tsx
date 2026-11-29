@@ -5,6 +5,7 @@ import {
   FileText,
   FolderKanban,
   ListChecks,
+  Filter,
   Mail,
   Megaphone,
   MessageCircle,
@@ -69,7 +70,7 @@ export const SIDEBAR_GROUPS: SidebarGroup[] = [
     id: 'crm',
     label: 'CRM',
     items: [
-      { label: 'CRM', to: '/crm', icon: SlidersHorizontal },
+      { label: 'CRM', to: '/crm', icon: Filter },
       { label: 'Agendamento', icon: Calendar },
       { label: 'Gerenciamento do inventário', icon: Package },
       { label: 'Marketing', icon: Megaphone },

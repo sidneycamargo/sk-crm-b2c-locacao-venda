@@ -209,6 +209,7 @@ export default function CashFlow() {
     <div className="space-y-6 animate-fade-in pb-10">
       <TitleBar
         title="Fluxo de Caixa"
+        fullBleed
         description="Lançamentos financeiros da sua empresa (entradas e saídas)."
         icon={<WalletCards className="h-5 w-5" aria-hidden="true" />}
         onClose={() => navigate(-1)}

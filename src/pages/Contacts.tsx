@@ -184,6 +184,7 @@ export default function Contacts() {
     <div className="flex flex-col gap-4 animate-fade-in">
       <TitleBar
         title="Clientes"
+        fullBleed
         icon={<Users className="h-5 w-5" aria-hidden="true" />}
         onClose={handleClose}
         closeLabel="Fechar consulta de clientes"

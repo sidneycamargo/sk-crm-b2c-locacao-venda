@@ -142,6 +142,7 @@ export default function Tasks() {
     <div className="space-y-4">
       <TitleBar
         title="Minhas Tarefas"
+        fullBleed
         description="Organize e acompanhe as tarefas do time"
         icon={<ListTodo className="h-5 w-5" aria-hidden="true" />}
         onClose={() => navigate(-1)}

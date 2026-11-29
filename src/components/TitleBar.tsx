@@ -49,7 +49,8 @@ export function TitleBar({
     <div
       className={cn(
         'flex items-center justify-between gap-3 rounded-lg border border-sky-200 bg-sky-100 px-4 py-3 dark:border-sky-900 dark:bg-sky-950/60',
-        fullBleed && 'full-bleed rounded-none border-x-0 px-4 sm:px-6 shadow-sm',
+        // -mt-6 cancela o py-6 do contêiner do Layout: a barra encosta no topo do painel.
+        fullBleed && 'full-bleed -mt-6 rounded-none border-x-0 px-4 sm:px-6 shadow-sm',
         className,
       )}
     >
