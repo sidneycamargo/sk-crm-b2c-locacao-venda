@@ -245,7 +245,7 @@ export default function Contacts() {
                 <TableHead>CPF/CNPJ</TableHead>
                 <TableHead>WhatsApp / E-mail</TableHead>
                 <TableHead>Cidade</TableHead>
-                <TableHead className="text-right">Ações</TableHead>
+                <TableHead>Ações</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -356,8 +356,8 @@ function ContactRow({ contact, onDeleted, onRequestDelete }: ContactRowProps) {
         </div>
       </TableCell>
       <TableCell className="text-sm">{contact.cidade || '—'}</TableCell>
-      <TableCell className="text-right">
-        <div className="flex items-center justify-end gap-1">
+      <TableCell>
+        <div className="flex items-center gap-1">
           <Button asChild variant="ghost" size="icon" className="h-8 w-8 text-primary">
             <Link to={`/contatos/novo?id=${contact.id}`} aria-label={`Editar ${contact.name}`}>
               <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
