@@ -64,6 +64,8 @@ const contractFormSchema = z.object({
 })
 
 export type ContractFormValues = z.infer<typeof contractFormSchema>
+/** Tipo de ENTRADA do form (antes do coerce do zod). */
+export type ContractFormInput = z.input<typeof contractFormSchema>
 
 interface ContractFormDialogProps {
   open: boolean
@@ -88,7 +90,9 @@ export function ContractFormDialog({
   const [contactOpen, setContactOpen] = useState(false)
   const [numberTouched, setNumberTouched] = useState(false)
 
-  const form = useForm<ContractFormValues>({
+  // O schema usa z.coerce (entrada unknown → saída number): o useForm precisa
+  // dos dois genéricos (input/transformed) para o resolver casar com o Control.
+  const form = useForm<ContractFormInput, unknown, ContractFormValues>({
     resolver: zodResolver(contractFormSchema),
     defaultValues: {
       numero: 0,
@@ -205,12 +209,15 @@ export function ContractFormDialog({
   // Recalcula o total automaticamente (modo auto).
   useEffect(() => {
     if (!totalAuto) return
-    const t = totalFromDiarias(diariasValue, valorDiaria)
+    const t = totalFromDiarias(
+      typeof diariasValue === 'number' ? diariasValue : undefined,
+      typeof valorDiaria === 'number' ? valorDiaria : undefined,
+    )
     form.setValue('total', t ?? undefined)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [totalAuto, diariasValue, valorDiaria])
 
-  const onSubmit = form.handleSubmit(async (values) => {
+  const onSubmit = form.handleSubmit(async (values: ContractFormValues) => {
     setSaving(true)
     try {
       const tenant = pb.authStore.record?.tenant as string | undefined
@@ -285,7 +292,7 @@ export function ContractFormDialog({
                           type="number"
                           inputMode="numeric"
                           {...field}
-                          value={field.value ?? ''}
+                          value={String(field.value ?? '')}
                           onChange={(e) => {
                             setNumberTouched(true)
                             field.onChange(e)
@@ -307,7 +314,7 @@ export function ContractFormDialog({
                           type="number"
                           inputMode="numeric"
                           {...field}
-                          value={field.value ?? ''}
+                          value={String(field.value ?? '')}
                         />
                       </FormControl>
                       <FormMessage />
@@ -388,7 +395,7 @@ export function ContractFormDialog({
                     <FormItem>
                       <FormLabel>Telefone</FormLabel>
                       <FormControl>
-                        <Input type="tel" {...field} value={field.value ?? ''} />
+                        <Input type="tel" {...field} value={String(field.value ?? '')} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -404,7 +411,7 @@ export function ContractFormDialog({
                     <FormItem>
                       <FormLabel>Data</FormLabel>
                       <FormControl>
-                        <Input type="date" {...field} value={field.value ?? ''} />
+                        <Input type="date" {...field} value={String(field.value ?? '')} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -417,7 +424,7 @@ export function ContractFormDialog({
                     <FormItem>
                       <FormLabel>Instalação</FormLabel>
                       <FormControl>
-                        <Input type="date" {...field} value={field.value ?? ''} />
+                        <Input type="date" {...field} value={String(field.value ?? '')} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -457,7 +464,7 @@ export function ContractFormDialog({
                       placeholder="Diárias"
                       disabled={diariasAuto}
                       {...form.register('diarias')}
-                      value={diariasValue ?? ''}
+                      value={String(diariasValue ?? '')}
                       aria-label="Diárias"
                     />
                   </FormControl>
@@ -474,7 +481,7 @@ export function ContractFormDialog({
                           step="0.01"
                           min="0"
                           {...field}
-                          value={field.value ?? ''}
+                          value={String(field.value ?? '')}
                         />
                       </FormControl>
                       <FormMessage />
@@ -500,7 +507,7 @@ export function ContractFormDialog({
                       placeholder="Total"
                       disabled={totalAuto}
                       {...form.register('total')}
-                      value={form.watch('total') ?? ''}
+                      value={String(form.watch('total') ?? '')}
                       aria-label="Total"
                     />
                   </FormControl>
@@ -520,7 +527,7 @@ export function ContractFormDialog({
                           step="0.01"
                           min="0"
                           {...field}
-                          value={field.value ?? ''}
+                          value={String(field.value ?? '')}
                         />
                       </FormControl>
                       <FormMessage />

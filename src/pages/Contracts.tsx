@@ -8,6 +8,7 @@ import {
   Pencil,
   Plus,
   Search,
+  Trash2,
   Upload,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -345,6 +346,7 @@ export default function Contracts() {
                 />
               </th>
               <th className="w-10 px-2 py-2" aria-label="Editar" />
+              <th className="w-10 px-2 py-2" aria-label="Excluir" />
               <th className="px-2 py-2 font-medium">Contrato</th>
               <th className="px-2 py-2 font-medium">Situação</th>
               <th className="px-2 py-2 font-medium">Cliente</th>
@@ -363,14 +365,14 @@ export default function Contracts() {
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={15} className="px-4 py-10 text-center text-muted-foreground">
+                <td colSpan={16} className="px-4 py-10 text-center text-muted-foreground">
                   <Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin" />
                   Carregando contratos…
                 </td>
               </tr>
             ) : rows.length === 0 ? (
               <tr>
-                <td colSpan={15} className="px-4 py-10 text-center text-muted-foreground">
+                <td colSpan={16} className="px-4 py-10 text-center text-muted-foreground">
                   {appliedSearch
                     ? `Nenhum contrato encontrado para "${appliedSearch}".`
                     : 'Nenhum contrato cadastrado ainda.'}
@@ -398,6 +400,17 @@ export default function Contracts() {
                       }}
                     >
                       <Pencil className="h-4 w-4 text-sky-600" />
+                    </Button>
+                  </td>
+                  <td className="px-2 py-2">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7"
+                      aria-label={`Excluir contrato ${r.numero}/${r.ano}`}
+                      onClick={() => setDeleteTarget(r)}
+                    >
+                      <Trash2 className="h-4 w-4 text-red-600" />
                     </Button>
                   </td>
                   <td className="px-2 py-2 tabular-nums">

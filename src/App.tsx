@@ -19,6 +19,7 @@ import Chat from '@/pages/Chat'
 import CashFlow from '@/pages/CashFlow'
 import Tasks from '@/pages/Tasks'
 import Settings from '@/pages/Settings'
+import Contracts from '@/pages/Contracts'
 
 function ErrorBoundary({ children }: { children: ReactNode }) {
   // Última linha de defesa: um erro de runtime nunca deve deixar tela branca.
@@ -158,6 +159,14 @@ function RoutesInner() {
             <CashFlowRouteGuard>
               <CashFlow />
             </CashFlowRouteGuard>
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/contratos"
+        element={
+          <RequireAuth>
+            <Contracts />
           </RequireAuth>
         }
       />

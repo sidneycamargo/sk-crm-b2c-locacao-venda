@@ -37,7 +37,7 @@ export interface SidebarItem {
 }
 
 export interface SidebarGroup {
-  id: 'collaboration' | 'crm'
+  id: 'collaboration' | 'crm' | 'inventory' | 'marketing' | 'sites'
   label: string
   items: SidebarItem[]
 }
@@ -72,10 +72,24 @@ export const SIDEBAR_GROUPS: SidebarGroup[] = [
     items: [
       { label: 'CRM', to: '/crm', icon: Filter },
       { label: 'Agendamento', icon: Calendar },
-      { label: 'Gerenciamento do inventário', icon: Package },
-      { label: 'Marketing', icon: Megaphone },
-      { label: 'Sites e lojas', icon: ShoppingCart },
     ],
+  },
+  // Módulos de nível superior (fora do CRM): cada um é um grupo próprio na
+  // sidebar e tem menu próprio na topbar quando ativo.
+  {
+    id: 'inventory',
+    label: 'Inventário',
+    items: [{ label: 'Gerenciamento do inventário', to: '/inventario', icon: Package }],
+  },
+  {
+    id: 'marketing',
+    label: 'Marketing',
+    items: [{ label: 'Marketing', to: '/marketing', icon: Megaphone }],
+  },
+  {
+    id: 'sites',
+    label: 'Sites e Lojas',
+    items: [{ label: 'Sites e lojas', to: '/sites-e-lojas', icon: ShoppingCart }],
   },
 ]
 
@@ -87,12 +101,17 @@ export const SIDEBAR_FOOTER: SidebarItem = {
 }
 
 /** Chaves válidas de seção da topbar. */
-export type SectionId = 'home' | 'collaboration' | 'crm' | 'settings'
+export type SectionId =
+  | 'home'
+  | 'collaboration'
+  | 'crm'
+  | 'inventory'
+  | 'marketing'
+  | 'sites'
+  | 'settings'
 
-/**
- * Menu da topbar POR SEÇÃO da sidebar. Nenhum item destes menus existe na
- * sidebar (e os itens da sidebar não voltam a aparecer na topbar).
- */
+/** Menu da topbar POR SEÇÃO da sidebar. Nenhum item destes menus existe na
+ * sidebar (e os itens da sidebar não voltam a aparecer na topbar). */
 export const TOPBAR_MENUS: Record<SectionId, TopbarItem[]> = {
   // Seção Messenger: sub-abas do mensageiro (não existem na sidebar).
   collaboration: [
@@ -123,13 +142,14 @@ export const TOPBAR_MENUS: Record<SectionId, TopbarItem[]> = {
         { label: 'Pipelines e túneis de vendas', to: '/crm?pipelines=1' },
       ],
     },
-    {
-      label: 'Inventário',
-      to: COMING_SOON_ROUTE,
-      children: [{ label: 'Em breve', to: COMING_SOON_ROUTE }],
-    },
     // Link direto (sem submenu): abre a consulta de contatos com um clique.
     { label: 'Clientes', to: '/contatos' },
+    // Contratos: submenu do CRM apontando para o Relatório de contratos.
+    {
+      label: 'Contratos',
+      to: '/contratos',
+      children: [{ label: 'Relatório de contratos', to: '/contratos' }],
+    },
     {
       label: 'Vendas',
       to: COMING_SOON_ROUTE,
@@ -167,6 +187,28 @@ export const TOPBAR_MENUS: Record<SectionId, TopbarItem[]> = {
       ],
     },
   ],
+  // Módulos promovidos a nível superior: menu próprio na topbar.
+  inventory: [
+    {
+      label: 'Estoque',
+      to: '/inventario',
+      children: [{ label: 'Gerenciamento do inventário', to: '/inventario' }],
+    },
+  ],
+  marketing: [
+    {
+      label: 'Campanhas',
+      to: '/marketing',
+      children: [{ label: 'Visão geral', to: '/marketing' }],
+    },
+  ],
+  sites: [
+    {
+      label: 'Loja',
+      to: '/sites-e-lojas',
+      children: [{ label: 'Sites e lojas', to: '/sites-e-lojas' }],
+    },
+  ],
   // Página inicial (fora de qualquer seção).
   home: [
     { label: 'Início', to: '/', children: [{ label: 'Dashboard', to: '/' }] },
@@ -198,9 +240,13 @@ export function resolveActiveSection(pathname: string): SectionId {
   if (
     pathname.startsWith('/crm') ||
     pathname.startsWith('/contatos') ||
+    pathname.startsWith('/contratos') ||
     pathname.startsWith('/fluxo-de-caixa')
   ) {
     return 'crm'
   }
+  if (pathname.startsWith('/inventario')) return 'inventory'
+  if (pathname.startsWith('/marketing')) return 'marketing'
+  if (pathname.startsWith('/sites-e-lojas')) return 'sites'
   return 'crm'
 }
