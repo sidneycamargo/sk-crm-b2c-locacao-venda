@@ -34,6 +34,7 @@ import {
 import { EmailsFields, PhonesFields } from './contato/form-lists'
 import { FormSection } from './contato/form-fields'
 import { formatCpfCnpj, useDuplicateCpf } from './contato/use-duplicate-cpf'
+import { isCompleteDocument, validateCpfCnpj } from '@/lib/crm/cpf-cnpj'
 
 type TabKey = 'cliente' | 'endereco' | 'vendas' | 'telefones' | 'emails'
 
@@ -369,14 +370,24 @@ export default function ContactForm() {
     }
   }
 
+  // Validação imediata do documento: assim que tem 11 (CPF) ou 14 (CNPJ) dígitos,
+  // mostra o erro do dígito verificador sem esperar o salvar. Some ao corrigir.
+  const liveCpfCnpjError = isCompleteDocument(values.cpfCnpj)
+    ? validateCpfCnpj(values.cpfCnpj)
+    : null
+
   const sectionProps = {
     values,
-    errors: Object.fromEntries(
-      Object.entries(errors).map(([k, v]) => [
-        k,
-        (v as { message?: string } | undefined)?.message ?? '',
-      ]),
-    ) as Record<string, string>,
+    errors: {
+      ...Object.fromEntries(
+        Object.entries(errors).map(([k, v]) => [
+          k,
+          (v as { message?: string } | undefined)?.message ?? '',
+        ]),
+      ),
+      // documento completo: vale só o resultado ao vivo; incompleto: mantém o erro do submit
+      ...(isCompleteDocument(values.cpfCnpj) ? { cpfCnpj: liveCpfCnpjError ?? '' } : {}),
+    } as Record<string, string>,
     set,
   }
 
