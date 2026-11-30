@@ -288,8 +288,8 @@ export default function ContactForm() {
     const cpfDigits = form.cpfCnpj.replace(/\D/g, '')
     const isUpdate = editingContact !== null
 
-    if (cpfDigits.length === 11 && !isUpdate) {
-      // bloqueio final: nunca criar dois contatos com o mesmo CPF no tenant
+    if ((cpfDigits.length === 11 || cpfDigits.length === 14) && !isUpdate) {
+      // bloqueio final: nunca criar dois contatos com o mesmo CPF/CNPJ no tenant
       try {
         const dup = await provider.listContacts({
           page: 1,

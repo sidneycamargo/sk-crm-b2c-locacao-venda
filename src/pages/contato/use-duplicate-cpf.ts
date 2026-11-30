@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { DataProviderContract } from '@/lib/data/types'
-import { CPF_MASK, applyMask } from '@/lib/masks'
+import { formatCpfCnpjInput, isCompleteDocument } from '@/lib/crm/cpf-cnpj'
 
 /**
  * Detecção de CPF já cadastrado no tenant, enquanto o usuário digita.
@@ -25,11 +25,9 @@ interface DuplicateCpfResult {
 
 const CHECK_DEBOUNCE_MS = 600
 
-/** Aplica a máscara de CPF; CNPJs (mais de 11 dígitos) passam sem máscara. */
+/** Aplica a máscara de CPF ou CNPJ conforme a quantidade de dígitos. */
 export function formatCpfCnpj(value: string): string {
-  const digits = value.replace(/\D/g, '')
-  if (digits.length > 11) return digits
-  return applyMask(value, CPF_MASK)
+  return formatCpfCnpjInput(value)
 }
 
 export function useDuplicateCpf(
@@ -47,8 +45,8 @@ export function useDuplicateCpf(
     cancelled.current = false
     const digits = cpfCnpj.replace(/\D/g, '')
 
-    // só consulta com o CPF completo (11 dígitos); CNPJ não é checado aqui
-    if (digits.length !== 11 || !tenantId) {
+    // só consulta com o documento completo (CPF 11 ou CNPJ 14 dígitos)
+    if (!isCompleteDocument(digits) || !tenantId) {
       setState({ status: 'idle' })
       return
     }

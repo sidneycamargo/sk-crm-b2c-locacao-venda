@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { validateCpfCnpj } from './cpf-cnpj'
 
 /**
  * Validação do formulário de novo contato (/contatos/novo).
@@ -170,14 +171,11 @@ export function validateVendaEntry(entry: VendasEntry): string | null {
 
 export const contactFormSchema = z.object({
   name: z.string().trim().min(1, 'Informe o nome do contato.').max(255, 'Nome muito longo.'),
-  cpfCnpj: z
-    .string()
-    .refine(
-      (v) => v === '' || v.replace(/\D/g, '').length === 11 || v.replace(/\D/g, '').length === 14,
-      {
-        message: 'CPF deve ter 11 dígitos; CNPJ, 14.',
-      },
-    ),
+  // CPF (11) ou CNPJ (14) obrigatório, com dígitos verificadores válidos
+  cpfCnpj: z.string().superRefine((v, ctx) => {
+    const error = validateCpfCnpj(v)
+    if (error) ctx.addIssue({ code: 'custom', message: error })
+  }),
   sexo: z.string(),
   dataNascimento: z.string(),
   estadoCivil: z.string(),

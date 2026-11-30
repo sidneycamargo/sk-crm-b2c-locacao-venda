@@ -13,6 +13,7 @@ import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { TextField, SelectField, EntryRow, FormSection, EmptyHint } from './form-fields'
 import { formatPhoneBR } from '@/lib/masks'
+import { formatCpfCnpjInput } from '@/lib/crm/cpf-cnpj'
 import {
   ESTADO_CIVIL_OPTIONS,
   ORIGEM_LEAD_OPTIONS,
@@ -62,8 +63,21 @@ export function ClienteFields({
 }) {
   return (
     <>
-      {/* Nome + CPF + Sexo lado a lado na MESMA linha (empilha no mobile) */}
+      {/* CPF/CNPJ + Nome + Sexo lado a lado na MESMA linha (empilha no mobile) */}
       <div className="grid grid-cols-1 gap-4 sm:col-span-4 sm:grid-cols-4">
+        <TextField
+          label="CPF / CNPJ"
+          name="cpfCnpj"
+          required
+          value={values.cpfCnpj}
+          error={errors.cpfCnpj}
+          inputMode="numeric"
+          autoComplete="off"
+          placeholder="000.000.000-00"
+          onChange={(v) => set('cpfCnpj', formatCpfCnpjInput(v))}
+          inputRef={cpfFieldRef}
+          className="sm:col-span-1"
+        />
         <TextField
           label="Nome completo"
           name="name"
@@ -75,17 +89,6 @@ export function ClienteFields({
           placeholder="Ex.: Maria Souza"
           onChange={(v) => set('name', v)}
           className="sm:col-span-2"
-        />
-        <TextField
-          label="CPF / CNPJ"
-          name="cpfCnpj"
-          value={values.cpfCnpj}
-          error={errors.cpfCnpj}
-          inputMode="numeric"
-          placeholder="000.000.000-00"
-          onChange={(v) => set('cpfCnpj', v)}
-          inputRef={cpfFieldRef}
-          className="sm:col-span-1"
         />
         <SelectField
           label="Sexo"
