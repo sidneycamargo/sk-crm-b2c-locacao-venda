@@ -12,19 +12,18 @@ const CNPJ_WEIGHTS_2 = [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]
 const toDigitArray = (value: string) => value.replace(/\D/g, '').split('').map(Number)
 
 /** Dígito verificador: soma ponderada em módulo 11 (regra da Receita Federal). */
-function checkDigit(digits: number[], weights: number[], isCnpj: boolean): number {
+function checkDigit(digits: number[], weights: number[]): number {
   const sum = weights.reduce((acc, w, i) => acc + digits[i] * w, 0)
   const rest = sum % 11
-  if (isCnpj) return rest < 2 ? 0 : 11 - rest
-  return rest === 10 ? 0 : rest
+  return rest < 2 ? 0 : 11 - rest
 }
 
 /** CPF com 11 dígitos e dígitos verificadores corretos; sequências repetidas são rejeitadas. */
 export function isValidCpf(value: string): boolean {
   const d = toDigitArray(value)
   if (d.length !== 11 || d.every((x) => x === d[0])) return false
-  const d1 = checkDigit(d.slice(0, 9), CPF_WEIGHTS_1, false)
-  const d2 = checkDigit(d.slice(0, 10), CPF_WEIGHTS_2, false)
+  const d1 = checkDigit(d.slice(0, 9), CPF_WEIGHTS_1)
+  const d2 = checkDigit(d.slice(0, 10), CPF_WEIGHTS_2)
   return d[9] === d1 && d[10] === d2
 }
 
@@ -32,8 +31,8 @@ export function isValidCpf(value: string): boolean {
 export function isValidCnpj(value: string): boolean {
   const d = toDigitArray(value)
   if (d.length !== 14 || d.every((x) => x === d[0])) return false
-  const d1 = checkDigit(d.slice(0, 12), CNPJ_WEIGHTS_1, true)
-  const d2 = checkDigit(d.slice(0, 13), CNPJ_WEIGHTS_2, true)
+  const d1 = checkDigit(d.slice(0, 12), CNPJ_WEIGHTS_1)
+  const d2 = checkDigit(d.slice(0, 13), CNPJ_WEIGHTS_2)
   return d[12] === d1 && d[13] === d2
 }
 
